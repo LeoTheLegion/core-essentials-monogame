@@ -31,6 +31,11 @@ public sealed class SpriteBatchGuiDrawTarget : IGuiDrawTarget
     public void DrawString(SpriteFont font, string text, Vector2 position, Color color, float rotation, Vector2 origin, Vector2 scale)
         => _spriteBatch.DrawString(font, text, position, color, rotation, origin, scale, SpriteEffects.None, 0f);
 
+    /// <inheritdoc />
+    public void DrawFontStashText(FontStashSharp.SpriteFontBase font, string text, Vector2 position, Color color, float rotation, float drawScale)
+        => font.DrawText(_spriteBatch, text, position, color, rotation, Vector2.Zero, new Vector2(drawScale), 0f, 0f, 0f,
+            FontStashSharp.TextStyle.None, FontStashSharp.FontSystemEffect.None, 0);
+
     private Texture2D WhitePixel
     {
         get

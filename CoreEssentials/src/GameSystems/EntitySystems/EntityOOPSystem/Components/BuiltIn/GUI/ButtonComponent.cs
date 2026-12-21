@@ -186,7 +186,10 @@ public class ButtonComponent : EntityComponent, IDrawableComponent
             return;
 
         var bounds = GetScreenBounds();
-        var inside = bounds.Contains(Input.Mouse.Position);
+        // Hit-test in logical space: map the window-pixel pointer through the scaling destination.
+        var inside = Game != null
+            && Input.TryWindowToLogical(Input.Mouse.Position, Game, out var logicalPosition)
+            && bounds.Contains(logicalPosition);
 
         if (Input.Mouse.IsButtonPressedOnce(MouseButton.Left) && inside)
             _pressedInside = true;
@@ -221,8 +224,11 @@ public class ButtonComponent : EntityComponent, IDrawableComponent
             target.DrawRectangle(position, size, BackgroundTint.Value);
 
         if (_font != null && !string.IsNullOrEmpty(Text))
-            _font.Draw(target, Text, position, Color.White, Owner.Rotation, Owner.Scale);
+            _font.Draw(target, Text, position, Color.White, Owner.Rotation, Owner.Scale, UiScale);
     }
+
+    /// <summary>Window pixels per logical pixel for the current UI transform; 1 when unknown (tests, world-space).</summary>
+    internal float UiScale { get; set; } = 1f;
 
     /// <summary>
     /// Size (unscaled) of the button's background plate: the measured text size plus a
@@ -337,9 +343,16 @@ public class ButtonComponent : EntityComponent, IDrawableComponent
     /// </summary>
     protected virtual IGuiFont? ResolveFont(string assetName)
     {
-        var spriteFont = AssetManager.LoadAsset<FontAsset>(assetName)?.Font;
+        var fontStash = GuiFontResolver.TryResolveFontStash(assetName, LogicalFontSize);
+        if (fontStash != null)
+            return fontStash;
+
+        var spriteFont = GuiFontResolver.ResolveSpriteFont(assetName);
         return spriteFont == null ? null : new SpriteFontGuiFont(spriteFont);
     }
+
+    /// <summary>Logical font size (pixels) used when rendering from a TTF via FontStashSharp.</summary>
+    public float LogicalFontSize { get; set; } = 16f;
 
     /// <summary>
     /// Resolves a background sprite asset name to the texture drawn as the button's background.

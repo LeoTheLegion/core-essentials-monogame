@@ -86,7 +86,7 @@ namespace CoreEssentials.Scenes
         {
             base.Draw(gameTime, spriteBatch);
             
-            // Get screen dimensions
+            // Logical dimensions: drawn into the logical target, so use its size, not the window's.
             GraphicsDevice graphicsDevice = spriteBatch.GraphicsDevice;
             int screenWidth = graphicsDevice.Viewport.Width;
             int screenHeight = graphicsDevice.Viewport.Height;

@@ -647,9 +647,10 @@ public class SceneManager
     /// the world but never the HUD. No-op when no scene is loaded.
     /// </summary>
     /// <param name="spriteBatch">The SpriteBatch used to draw the GUI.</param>
-    public void DrawScreenSpaceGui(SpriteBatch spriteBatch)
+    /// <param name="transform">Optional transform mapping logical GUI coordinates to the backbuffer.</param>
+    public void DrawScreenSpaceGui(SpriteBatch spriteBatch, Matrix? transform = null)
     {
-        _currentScene?.DrawScreenSpaceGui(spriteBatch);
+        _currentScene?.DrawScreenSpaceGui(spriteBatch, transform);
     }
 
     /// <summary>

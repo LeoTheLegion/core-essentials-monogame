@@ -19,4 +19,11 @@ public interface IGuiDrawTarget
 
     /// <summary>Draws <paramref name="text"/> with <paramref name="font"/> at <paramref name="position"/>.</summary>
     void DrawString(SpriteFont font, string text, Vector2 position, Color color, float rotation, Vector2 origin, Vector2 scale);
+
+    /// <summary>
+    /// Draws <paramref name="text"/> with a FontStashSharp font at <paramref name="position"/>.
+    /// <paramref name="drawScale"/> compensates the batch's UI transform (1/uiScale) so glyphs
+    /// rasterized at window resolution are not scaled a second time.
+    /// </summary>
+    void DrawFontStashText(FontStashSharp.SpriteFontBase font, string text, Vector2 position, Color color, float rotation, float drawScale);
 }

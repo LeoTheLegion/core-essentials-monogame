@@ -163,8 +163,11 @@ public class LabelComponent : EntityComponent, IDrawableComponent
 
         var position = ResolveDrawPosition(_font.MeasureString(Text));
         var color = TextColor * Opacity;
-        _font.Draw(target, Text, position, color, Owner.Rotation, Owner.Scale);
+        _font.Draw(target, Text, position, color, Owner.Rotation, Owner.Scale, UiScale);
     }
+
+    /// <summary>Window pixels per logical pixel for the current UI transform; 1 when unknown (tests, world-space).</summary>
+    internal float UiScale { get; set; } = 1f;
 
     /// <summary>
     /// Resolves the draw position. When the owner carries an <see cref="AnchorComponent"/>,
@@ -228,7 +231,14 @@ public class LabelComponent : EntityComponent, IDrawableComponent
     /// </summary>
     protected virtual IGuiFont? ResolveFont(string assetName)
     {
-        var spriteFont = AssetManager.LoadAsset<FontAsset>(assetName)?.Font;
+        var fontStash = GuiFontResolver.TryResolveFontStash(assetName, LogicalFontSize);
+        if (fontStash != null)
+            return fontStash;
+
+        var spriteFont = GuiFontResolver.ResolveSpriteFont(assetName);
         return spriteFont == null ? null : new SpriteFontGuiFont(spriteFont);
     }
+
+    /// <summary>Logical font size (pixels) used when rendering from a TTF via FontStashSharp.</summary>
+    public float LogicalFontSize { get; set; } = 16f;
 }

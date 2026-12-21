@@ -160,7 +160,7 @@ namespace CoreEssentials.Tests.SceneManagement
                 Assert.NotNull(nested);
                 Assert.Same(nestedParent, nested!.Parent);
                 Assert.Equal(new Vector2(80, 0), nested.LocalPosition);
-                Assert.Equal(new Vector2(800, 300), nested.Position);
+                Assert.Equal(new Vector2(560, 200), nested.Position);
 
                 // The control + navigation components attached to their shells.
                 var control = entitySystem.FindById("pingControl");

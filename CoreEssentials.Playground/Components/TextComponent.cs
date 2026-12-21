@@ -1,5 +1,5 @@
-using CoreEssentials.Assets;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components;
+using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components.BuiltIn;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -21,7 +21,7 @@ namespace CoreEssentials.Playground.Components;
 /// The base <c>Entity.Render</c> auto-draws every attached <see cref="IDrawableComponent"/>, so the host
 /// entity needs no <c>Render</c> override.
 /// </summary>
-public class TextComponent : EntityComponent, IDrawableComponent
+public class TextComponent : EntityComponent, IDrawableComponent, IScreenSpaceText
 {
     /// <summary>Horizontal alignment of the text relative to the entity's position.</summary>
     public enum TextAlignment
@@ -31,7 +31,8 @@ public class TextComponent : EntityComponent, IDrawableComponent
         Right
     }
 
-    private FontAsset? _font;
+    private FontStashGuiFont? _fontStash;
+    private SpriteFont? _spriteFont;
 
     /// <summary>The text to render.</summary>
     public string Text { get; set; } = "";
@@ -45,22 +46,36 @@ public class TextComponent : EntityComponent, IDrawableComponent
     /// <summary>An additional offset added to the entity's position when drawing. Defaults to zero.</summary>
     public Vector2 Offset { get; set; } = Vector2.Zero;
 
+    /// <summary>When true, draws in the screen-space GUI pass (native window resolution) instead of world space.</summary>
+    public bool IsScreenSpace { get; set; }
+
+    /// <summary>Window pixels per logical pixel for the current UI transform; 1 when unknown.</summary>
+    public float UiScale { get; set; } = 1f;
+
     /// <inheritdoc />
     public override void OnAttach()
     {
         base.OnAttach();
-        _font = AssetManager.LoadAsset<FontAsset>("Fonts/base");
+        _fontStash = GuiFontResolver.TryResolveFontStash("Fonts/base", LogicalFontSize);
+        _spriteFont ??= GuiFontResolver.ResolveSpriteFont("Fonts/base");
     }
 
     /// <inheritdoc />
     public void Draw(SpriteBatch spriteBatch)
     {
-        if (Owner == null || _font?.Font == null)
+        if (Owner == null || (_fontStash == null && _spriteFont == null))
             return;
 
-        Vector2 textSize = _font.MeasureStringVector(Text);
-        spriteBatch.DrawString(_font.Font, Text, ComputeDrawPosition(textSize), Color);
+        Vector2 textSize = _fontStash?.MeasureString(Text) ?? _spriteFont!.MeasureString(Text);
+        var position = ComputeDrawPosition(textSize);
+        if (_fontStash != null)
+            _fontStash.Draw(new SpriteBatchGuiDrawTarget(spriteBatch), Text, position, Color, 0f, Vector2.One, IsScreenSpace ? UiScale : 1f);
+        else
+            spriteBatch.DrawString(_spriteFont!, Text, position, Color);
     }
+
+    /// <summary>Logical font size (pixels) used when rendering from a TTF via FontStashSharp.</summary>
+    public float LogicalFontSize { get; set; } = 16f;
 
     /// <summary>
     /// Computes the top-left draw position for the text given its measured size and the current

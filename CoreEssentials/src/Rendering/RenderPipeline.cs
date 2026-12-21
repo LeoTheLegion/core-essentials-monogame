@@ -79,6 +79,9 @@ public static class RenderPipeline
     private static bool _renderToTargetEnabled;
     private static RenderTarget2D? _sceneTarget;
     private static GraphicsDevice? _device;
+    // Logical (render-resolution) size of the scene target; the window size is only used for the final blit.
+    private static Point _logicalSize = new(1280, 720);
+    private static ScalingMode _scalingMode = ScalingMode.Fit;
 
     /// <summary>The name of the optional matrix parameter an effect may expose to receive its projection.</summary>
     private const string ProjectionParameterName = "Projection";
@@ -102,13 +105,16 @@ public static class RenderPipeline
         if (effect.Parameters[ProjectionParameterName] == null)
             return;
 
-        var viewport = device.Viewport;
-        if (_projectionWidth != viewport.Width || _projectionHeight != viewport.Height)
+        // Logical size: while the scene target is bound, device.Viewport is the logical size;
+        // otherwise fall back to the configured logical size.
+        int width = _sceneTarget?.Width ?? _logicalSize.X;
+        int height = _sceneTarget?.Height ?? _logicalSize.Y;
+        if (_projectionWidth != width || _projectionHeight != height)
         {
             // Same convention as SpriteEffect.OnApply: near 0, far -1 so sprite layer depth maps correctly.
-            _projection = Matrix.CreateOrthographicOffCenter(0, viewport.Width, viewport.Height, 0, 0, -1);
-            _projectionWidth = viewport.Width;
-            _projectionHeight = viewport.Height;
+            _projection = Matrix.CreateOrthographicOffCenter(0, width, height, 0, 0, -1);
+            _projectionWidth = width;
+            _projectionHeight = height;
         }
 
         effect.Parameters[ProjectionParameterName].SetValue(_projection);
@@ -128,6 +134,20 @@ public static class RenderPipeline
     /// the backbuffer. Default is false (straight-to-backbuffer, the original behavior).
     /// </summary>
     public static bool RenderToTargetEnabled => _renderToTargetEnabled;
+
+    /// <summary>Gets the logical size of the scene render target.</summary>
+    public static Point LogicalSize => _logicalSize;
+
+    /// <summary>Gets the scaling mode used to blit the logical target to the window.</summary>
+    public static ScalingMode ScalingMode => _scalingMode;
+
+    /// <summary>Sets the logical render resolution and scaling mode; the target is recreated on the next process pass if the size changed.</summary>
+    public static void SetLogicalSize(Point size, ScalingMode mode)
+    {
+        if (size.X > 0 && size.Y > 0)
+            _logicalSize = size;
+        _scalingMode = mode;
+    }
 
     /// <summary>
     /// Gets the scene render target that the process pass rendered into this frame, or null when
@@ -201,10 +221,24 @@ public static class RenderPipeline
     /// <see cref="RenderTarget2D"/> instead of straight to the backbuffer. Required for sampling post
     /// passes; not needed for additive overlays. When disabled (default), the original behavior is
     /// preserved exactly. The render target is created lazily on first use and resized automatically
-    /// when the backbuffer size changes.
+    /// when the logical size changes.
     /// </summary>
     /// <param name="enabled">True to render the scene into a render target; false for straight-to-backbuffer.</param>
     public static void EnableRenderToTarget(bool enabled) => _renderToTargetEnabled = enabled;
+
+    /// <summary>
+    /// Begins the logical-resolution process pass: binds (creating/resizing as needed) the logical-size
+    /// render target and clears it. Always used by <c>MainGame.Draw</c> so the scene, pre-passes,
+    /// post-passes and GUI render at logical size; pair with <see cref="EndProcessPass"/>.
+    /// </summary>
+    /// <param name="device">The graphics device to bind the render target on.</param>
+    internal static void BeginLogicalPass(GraphicsDevice device)
+    {
+        _device = device;
+        EnsureSceneTarget(device);
+        device.SetRenderTarget(_sceneTarget!);
+        device.Clear(Color.Black);
+    }
 
     // ===== Draw orchestration (called by MainGame.Draw) =====
 
@@ -224,13 +258,7 @@ public static class RenderPipeline
     /// <see cref="RenderToTargetEnabled"/> is true; pair with <see cref="EndProcessPass"/>.
     /// </summary>
     /// <param name="device">The graphics device to bind the render target on.</param>
-    internal static void BeginProcessPass(GraphicsDevice device)
-    {
-        _device = device;
-        EnsureSceneTarget(device);
-        device.SetRenderTarget(_sceneTarget!);
-        device.Clear(Color.Black);
-    }
+    internal static void BeginProcessPass(GraphicsDevice device) => BeginLogicalPass(device);
 
     /// <summary>
     /// Ends the process pass under render-to-target: unbinds the render target (back to the backbuffer),
@@ -248,8 +276,13 @@ public static class RenderPipeline
         device.Clear(Color.Black);
 
         var viewport = device.Viewport;
-        spriteBatch.Begin();
-        spriteBatch.Draw(_sceneTarget, new Rectangle(0, 0, viewport.Width, viewport.Height), Color.White);
+        var destination = DisplayScaling.GetDestinationRectangle(
+            _sceneTarget.Width, _sceneTarget.Height, viewport.Width, viewport.Height, _scalingMode);
+        if (destination.IsEmpty)
+            return;
+
+        spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
+        spriteBatch.Draw(_sceneTarget, destination, Color.White);
         spriteBatch.End();
     }
 
@@ -285,7 +318,8 @@ public static class RenderPipeline
             }
 
             // Each pass gets its own Begin/End with its effect — MonoGame applies the effect at Begin,
-            // not per draw. Identity transform: post passes are screen-space.
+            // not per draw. Identity transform: post passes are screen-space (logical size while the
+            // logical target is bound, which is how MainGame draws them).
             spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend,
                 SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone,
                 pass.Effect, null);
@@ -309,14 +343,13 @@ public static class RenderPipeline
         _quadTexture.SetData(new[] { Color.White });
     }
 
-    /// <summary>Creates or resizes the scene render target to match the current backbuffer size.</summary>
+    /// <summary>Creates or resizes the scene render target to the logical size, only when it changed.</summary>
     private static void EnsureSceneTarget(GraphicsDevice device)
     {
-        var viewport = device.Viewport;
-        if (_sceneTarget == null || _sceneTarget.Width != viewport.Width || _sceneTarget.Height != viewport.Height)
+        if (_sceneTarget == null || _sceneTarget.Width != _logicalSize.X || _sceneTarget.Height != _logicalSize.Y)
         {
             _sceneTarget?.Dispose();
-            _sceneTarget = new RenderTarget2D(device, viewport.Width, viewport.Height);
+            _sceneTarget = new RenderTarget2D(device, _logicalSize.X, _logicalSize.Y);
         }
     }
 
@@ -332,6 +365,10 @@ public static class RenderPipeline
         _sceneTarget?.Dispose();
         _sceneTarget = null;
         _device = null;
+        _logicalSize = new Point(1280, 720);
+        _scalingMode = ScalingMode.Fit;
+        _projectionWidth = -1;
+        _projectionHeight = -1;
     }
 }
 

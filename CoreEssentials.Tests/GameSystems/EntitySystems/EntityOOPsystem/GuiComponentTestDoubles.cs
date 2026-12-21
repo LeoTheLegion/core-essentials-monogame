@@ -35,4 +35,7 @@ internal sealed class RecordingDrawTarget : IGuiDrawTarget
 
     public void DrawString(SpriteFont font, string text, Vector2 position, Color color, float rotation, Vector2 origin, Vector2 scale)
         => throw new System.NotSupportedException("Production SpriteFontGuiFont only; tests use FakeFont.");
+
+    public void DrawFontStashText(FontStashSharp.SpriteFontBase font, string text, Vector2 position, Color color, float rotation, float drawScale)
+        => throw new System.NotSupportedException("Production FontStashGuiFont only; tests use FakeFont.");
 }

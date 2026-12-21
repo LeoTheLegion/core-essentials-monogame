@@ -22,7 +22,7 @@
             "name": "Playground (Web)",
             "type": "pwa-msedge",
             "request": "attach",
-            "preLaunchTask": "launch-edge",
+            "preLaunchTask": "prepare-web",
             "port": 9222,
             "webRoot": "${workspaceFolder}/CoreEssentials.Playground.Web/bin/Debug/net10.0/publish/wwwroot"
         },
