@@ -37,7 +37,7 @@ namespace CoreEssentials.Tests.Asset
             Assert.Throws<InvalidOperationException>(
                 () => sprite.DrawFrame(null!, Vector2.Zero, 0, Color.White));
             Assert.Throws<InvalidOperationException>(
-                () => sprite.DrawFrame(null!, Vector2.Zero, 0, Color.White, 0f, Vector2.One, SpriteEffects.None, 0f));
+                () => sprite.DrawFrame(null!, Vector2.Zero, 0, Color.White, new SpriteDrawOptions(0f, Vector2.One, SpriteEffects.None, 0f)));
         }
 
         [Fact]

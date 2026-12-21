@@ -45,7 +45,7 @@ namespace CoreEssentials.Tests.Asset
         public void Load_MissingSourceType_Throws()
         {
             WriteContentAsset("GuardNoType.xml",
-                @"<SpriteSheetData xmlns=""http://schemas.coreessentials.monogame/2025/spritesheet"">
+                            @"<SpriteSheetData xmlns=""https://schemas.coreessentials.monogame/2025/spritesheet"">
                     <Grid><Rows>1</Rows><Columns>2</Columns></Grid>
                     <Origin><X>0</X><Y>0</Y></Origin>
                 </SpriteSheetData>");
@@ -61,7 +61,7 @@ namespace CoreEssentials.Tests.Asset
         public void Load_MissingGrid_Throws()
         {
             WriteContentAsset("GuardNoGrid.xml",
-                @"<SpriteSheetData xmlns=""http://schemas.coreessentials.monogame/2025/spritesheet"">
+                            @"<SpriteSheetData xmlns=""https://schemas.coreessentials.monogame/2025/spritesheet"">
                     <SourceType>texture2d</SourceType>
                     <Source>t.png</Source>
                     <Origin><X>0</X><Y>0</Y></Origin>
@@ -78,7 +78,7 @@ namespace CoreEssentials.Tests.Asset
         public void Load_MissingOrigin_Throws()
         {
             WriteContentAsset("GuardNoOrigin.xml",
-                @"<SpriteSheetData xmlns=""http://schemas.coreessentials.monogame/2025/spritesheet"">
+                            @"<SpriteSheetData xmlns=""https://schemas.coreessentials.monogame/2025/spritesheet"">
                     <SourceType>texture2d</SourceType>
                     <Source>t.png</Source>
                     <Grid><Rows>1</Rows><Columns>2</Columns></Grid>
@@ -96,7 +96,7 @@ namespace CoreEssentials.Tests.Asset
         {
             // A non-null but unrecognized SourceType passes validation, then falls through the switch default.
             WriteContentAsset("GuardBadType.xml",
-                @"<SpriteSheetData xmlns=""http://schemas.coreessentials.monogame/2025/spritesheet"">
+                            @"<SpriteSheetData xmlns=""https://schemas.coreessentials.monogame/2025/spritesheet"">
                     <SourceType>spritesheet</SourceType>
                     <Source>t.png</Source>
                     <Grid><Rows>1</Rows><Columns>2</Columns></Grid>

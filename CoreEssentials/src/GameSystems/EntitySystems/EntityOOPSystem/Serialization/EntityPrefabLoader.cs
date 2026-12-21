@@ -7,6 +7,7 @@ using System.Globalization;
 using Microsoft.Xna.Framework;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components;
 using CoreEssentials.Assets;
+using CoreEssentials.Utils;
 using System.Reflection;
 
 namespace CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Serialization;
@@ -46,7 +47,7 @@ public static class EntityPrefabLoader
     /// </summary>
     public static Prefab LoadFromXml(string xmlData)
     {
-        var doc = XDocument.Parse(xmlData);
+        var doc = SafeXml.Parse(xmlData);
         var root = doc.Root;
 
         if (root == null || !string.Equals(root.Name.LocalName, "Prefab", StringComparison.OrdinalIgnoreCase))

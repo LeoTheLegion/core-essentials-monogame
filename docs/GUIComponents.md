@@ -1,5 +1,9 @@
 # GUI Entity Components
 
+> **Superseded.** The GUI is now entity-focused (no widget engine, `SpriteFont`
+> text). See [EntityGUI.md](./EntityGUI.md). This page describes the retired
+> Myra-based widget model and is kept for reference only.
+
 CoreEssentials provides built-in entity components for rendering GUI widgets as part of the entity hierarchy — a Unity-like model where one **Canvas** component is the single source of truth for UI, and widget components bind into it.
 
 - `CanvasComponent` — owns a `Canvas` (screen-space or world-space)

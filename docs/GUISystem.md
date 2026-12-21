@@ -1,5 +1,9 @@
 # GUI System
 
+> **Superseded.** The GUI is now entity-focused (no widget engine, `SpriteFont`
+> text). See [EntityGUI.md](./EntityGUI.md). This page describes the retired
+> Myra-based widget model and is kept for reference only.
+
 CoreEssentials-MonoGame provides an abstraction layer over the Myra UI framework, giving you a clean, engine-agnostic API for building user interfaces. All widgets are created through factories and interact via interfaces — concrete implementation types are never exposed to your code.
 
 ## Key Components

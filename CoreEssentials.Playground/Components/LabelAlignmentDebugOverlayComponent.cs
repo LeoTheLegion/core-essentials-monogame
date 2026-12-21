@@ -4,7 +4,6 @@ using CoreEssentials.Debugging;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components.BuiltIn;
-using CoreEssentials.GUI.Types;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -74,7 +73,7 @@ public class LabelAlignmentDebugOverlayComponent : EntityComponent, IDrawableCom
         foreach (var label in labels)
         {
             var ownerCanvas = CanvasComponent.FindCanvas(label.Owner);
-            if (ownerCanvas == null || ownerCanvas.Canvas == null) continue;
+            if (ownerCanvas == null) continue;
             DrawLabelBounds(batch, label, ownerCanvas);
         }
     }
@@ -115,10 +114,9 @@ public class LabelAlignmentDebugOverlayComponent : EntityComponent, IDrawableCom
     /// <summary>Draws a canvas's bounds: identity for screen space, camera projection for world space.</summary>
     protected virtual void DrawCanvasBounds(SpriteBatch batch, CanvasComponent canvas)
     {
-        if (canvas.Canvas == null) return;
-
         var toScreen = ResolveProjection(canvas);
-        var size = new Vector2(canvas.Canvas.Width, canvas.Canvas.Height);
+        var (canvasWidth, canvasHeight) = canvas.GetCanvasSize();
+        var size = new Vector2(canvasWidth, canvasHeight);
         var topLeft = toScreen(Vector2.Zero);
         var bottomRight = toScreen(size);
 
@@ -135,15 +133,17 @@ public class LabelAlignmentDebugOverlayComponent : EntityComponent, IDrawableCom
     /// </summary>
     protected virtual void DrawLabelBounds(SpriteBatch batch, LabelComponent label, CanvasComponent canvas)
     {
-        if (label.Owner == null || canvas.Owner == null || canvas.Canvas == null) return;
+        if (label.Owner == null || canvas.Owner == null) return;
 
         var toScreen = ResolveProjection(canvas);
         var rect = ComputeLabelBounds(label, canvas, toScreen);
+
         _primitives.DrawRectangle(batch, rect, label.TextColor, 2f);
 
         // White cross = the reference point the alignment targets.
         var margin = label.Owner.Position - canvas.Owner.Position;
-        var canvasSize = new Vector2(canvas.Canvas.Width, canvas.Canvas.Height);
+        var (canvasWidth, canvasHeight) = canvas.GetCanvasSize();
+        var canvasSize = new Vector2(canvasWidth, canvasHeight);
         float refX = label.HorizontalAlignment switch
         {
             HorizontalAlignment.Center => canvasSize.X * 0.5f,
@@ -168,7 +168,8 @@ public class LabelAlignmentDebugOverlayComponent : EntityComponent, IDrawableCom
     public static Rectangle ComputeLabelBounds(LabelComponent label, CanvasComponent canvas, Func<Vector2, Vector2> toScreen)
     {
         var margin = label.Owner.Position - canvas.Owner.Position;
-        var canvasSize = new Vector2(canvas.Canvas!.Width, canvas.Canvas.Height);
+        var (canvasWidth, canvasHeight) = canvas.GetCanvasSize();
+        var canvasSize = new Vector2(canvasWidth, canvasHeight);
         var size = new Vector2(label.Width * label.Scale.X, label.Height * label.Scale.Y);
 
         float offX = label.HorizontalAlignment switch

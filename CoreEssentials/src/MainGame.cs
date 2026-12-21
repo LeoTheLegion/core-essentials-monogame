@@ -1,6 +1,5 @@
 ﻿using CoreEssentials.Assets;
 using CoreEssentials.Debugging;
-using CoreEssentials.GUI;
 using CoreEssentials.Inputs;
 using CoreEssentials.GameSystems;
 using Microsoft.Xna.Framework;
@@ -54,6 +53,21 @@ namespace CoreEssentials
         private bool _ignoreFocusForPause;
 
         /// <summary>
+        /// Optional one-shot screenshot: once elapsed game time passes <see cref="_captureDelaySeconds"/>,
+        /// the next drawn frame is read back from the GPU backbuffer and written as a PNG to
+        /// <see cref="_capturePath"/>. Null (the default) means no capture. Gated on elapsed time so
+        /// the shot lands after the loading screen has swapped in the target scene, and captured via
+        /// <c>GetBackBufferData</c> because GDI-style window captures return black for DirectX swap chains.
+        /// </summary>
+        private string? _capturePath;
+
+        /// <summary>Elapsed game-time delay (seconds) before the one-shot capture fires.</summary>
+        private double _captureDelaySeconds = 3.0;
+
+        /// <summary>Whether the one-shot capture has already been taken.</summary>
+        private bool _captureTaken;
+
+        /// <summary>
         /// Gets the GraphicsDeviceManager for this game.
         /// </summary>
         public GraphicsDeviceManager Graphics => _graphics;
@@ -84,6 +98,55 @@ namespace CoreEssentials
         public void EnableIgnoreFocusForPause()
         {
             _ignoreFocusForPause = true;
+        }
+
+        /// <summary>
+        /// Enables a one-shot screenshot: once <paramref name="delaySeconds"/> of elapsed game time
+        /// has passed, the next drawn frame is read back from the GPU backbuffer and written as a
+        /// PNG to <paramref name="path"/>. Intended for unattended scene review (e.g., cycling every
+        /// scene and capturing a settled frame for inspection). The delay lets the loading screen
+        /// finish and the target scene settle before the shot. When never called, the game loop is
+        /// untouched. A capture failure logs to the console and never aborts the run.
+        /// </summary>
+        /// <param name="path">Where to write the PNG.</param>
+        /// <param name="delaySeconds">Elapsed game time (seconds) before capturing. Must be non-negative.</param>
+        public void EnableFrameCapture(string path, double delaySeconds = 3.0)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+                throw new ArgumentException("Capture path must be a non-empty file path.", nameof(path));
+            if (delaySeconds < 0)
+                throw new ArgumentOutOfRangeException(nameof(delaySeconds), "Capture delay must be non-negative.");
+
+            _capturePath = path;
+            _captureDelaySeconds = delaySeconds;
+            _captureTaken = false;
+        }
+
+        /// <summary>
+        /// Writes the current backbuffer to <see cref="_capturePath"/> when the capture is enabled,
+        /// due, and not yet taken. No-op otherwise.
+        /// </summary>
+        private void CaptureFrameIfDue(GameTime gameTime)
+        {
+            if (_capturePath == null || _captureTaken || gameTime.TotalGameTime.TotalSeconds < _captureDelaySeconds)
+                return;
+
+            _captureTaken = true;
+            try
+            {
+                var viewport = GraphicsDevice.Viewport;
+                var pixels = new Color[viewport.Width * viewport.Height];
+                GraphicsDevice.GetBackBufferData(pixels);
+                using var temporary = new Texture2D(GraphicsDevice, viewport.Width, viewport.Height, false, SurfaceFormat.Color);
+                temporary.SetData(pixels);
+                using var stream = System.IO.File.Create(_capturePath);
+                temporary.SaveAsPng(stream, viewport.Width, viewport.Height);
+                Console.WriteLine($"[MainGame] Captured frame to '{_capturePath}' ({viewport.Width}x{viewport.Height}).");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[MainGame] Frame capture failed: {ex.GetType().Name}: {ex.Message}");
+            }
         }
 
         /// <summary>
@@ -166,8 +229,10 @@ namespace CoreEssentials
             IContentManager contentManagerWrapper = new ContentManagerWrapper(Content);
 
             AssetManager.Init(contentManagerWrapper);
-            GUIManager.Init(this, _graphics.PreferredBackBufferWidth, _graphics.PreferredBackBufferHeight);
-            Debug.StickyLog.LoadGUI();
+            // GUI is entity-focused: CanvasComponent/LabelComponent/ButtonComponent draw
+            // through EntitySystem (screen-space pass), so no GUI engine is initialized
+            // here. The legacy widget-based GUIManager/StickyLog boot is retired — see
+            // Phase 4 of the entity-GUI work for their removal.
         }
 
         /// <summary>
@@ -233,16 +298,18 @@ namespace CoreEssentials
             // are registered, so the default game loop is untouched.
             RenderPipeline.DrawPrePasses(gameTime);
 
-            // Process pass: render the scene + GUI. When render-to-target is enabled, this draws into a
-            // full-screen render target (so sampling post passes can read the clean frame); otherwise it
-            // draws straight to the backbuffer exactly as before.
+            // Process pass: render the scene (world-space entities). When render-to-target is
+            // enabled, this draws into a full-screen render target (so sampling post passes can
+            // read the clean frame); otherwise it draws straight to the backbuffer exactly as
+            // before. Screen-space GUI is deliberately NOT drawn here — see below.
             var renderToTarget = RenderPipeline.RenderToTargetEnabled;
             if (renderToTarget)
                 RenderPipeline.BeginProcessPass(GraphicsDevice);
 
             SceneManager.Draw(gameTime, _spriteBatch);
 
-            GUIManager.Draw(gameTime);
+            // Entity-based debug overlay, drawn with the scene in the process pass.
+            Debug.StickyLog.Draw(_spriteBatch);
 
             if (renderToTarget)
                 RenderPipeline.EndProcessPass(_spriteBatch);
@@ -250,6 +317,13 @@ namespace CoreEssentials
             // Post pass: full-screen shader passes registered via the render pipeline. No-op when
             // none are registered, so the default game loop is untouched.
             RenderPipeline.DrawPostPasses(gameTime, _spriteBatch);
+
+            // Screen-space GUI last, straight to the backbuffer: full-screen overlays (vignettes,
+            // color grades) dim the world but never the HUD. Identity-matrix pass over the
+            // canvas tree, so GUI input/geometry stay in screen coordinates.
+            SceneManager.DrawScreenSpaceGui(_spriteBatch);
+
+            CaptureFrameIfDue(gameTime);
 
             base.Draw(gameTime);
 

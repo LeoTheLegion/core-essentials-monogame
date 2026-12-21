@@ -1,45 +1,15 @@
 using System;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components.BuiltIn;
-using CoreEssentials.GUI;
-using CoreEssentials.GUI.Internal;
 using Microsoft.Xna.Framework;
 using Xunit;
 
 namespace CoreEssentials.Tests.GameSystems.EntitySystems.EntityOOPsystem;
 
-public class AnchorComponentTests : IDisposable
+public class AnchorComponentTests
 {
-    private readonly Game _mockGame;
-    private bool _disposed;
-
-    public AnchorComponentTests()
-    {
-        // Create a real Game instance and initialize the GUI engine so that
-        // GUIManager.Width / Height report a known screen rect (800 x 600).
-        _mockGame = new Game1();
-        GUIManager.Init(_mockGame, 800, 600);
-    }
-
-    public void Dispose()
-    {
-        Dispose(true);
-        GC.SuppressFinalize(this);
-    }
-
-    protected virtual void Dispose(bool disposing)
-    {
-        if (_disposed) return;
-        if (disposing)
-        {
-            _mockGame?.Dispose();
-
-            // Shutdown the engine to clean up internal state.
-            var engine = EngineResolver.GetEngine();
-            engine.Shutdown();
-        }
-        _disposed = true;
-    }
+    // Screen-space anchor tests set an explicit canvas size (800x600) on the
+    // CanvasComponent — without a game there is no viewport to read.
 
     private class TestEntity : Entity
     {
@@ -160,7 +130,7 @@ public class AnchorComponentTests : IDisposable
         var root = new TestEntity();
         var child = new TestEntity();
         root.AddChild(child);
-        root.AddComponent(new CanvasComponent());
+        root.AddComponent(new CanvasComponent { Width = 800, Height = 600 });
         var anchor = child.AddComponent(new AnchorComponent(AnchorPreset.MiddleCenter, Vector2.Zero));
 
         anchor.Update(new GameTime());
@@ -199,7 +169,7 @@ public class AnchorComponentTests : IDisposable
     public void Update_AfterAnchorChange_ReResolvesPosition()
     {
         var entity = new TestEntity();
-        entity.AddComponent(new CanvasComponent());
+        entity.AddComponent(new CanvasComponent { Width = 800, Height = 600 });
         var anchor = entity.AddComponent(new AnchorComponent(AnchorPreset.TopLeft, Vector2.Zero));
 
         anchor.Update(new GameTime());
@@ -218,8 +188,8 @@ public class AnchorComponentTests : IDisposable
     {
         var entity = new TestEntity();
         var canvasComponent = entity.AddComponent(new CanvasComponent(isScreenSpace: false));
-        canvasComponent.Canvas.Width = 200;
-        canvasComponent.Canvas.Height = 100;
+        canvasComponent.Width = 200;
+        canvasComponent.Height = 100;
         var anchor = entity.AddComponent(new AnchorComponent(AnchorPreset.BottomRight, Vector2.Zero));
 
         anchor.Update(new GameTime());
@@ -234,8 +204,8 @@ public class AnchorComponentTests : IDisposable
         var root = new TestEntity();
         root.Position = new Vector2(500, 300); // panel lives somewhere in the world
         var canvasComponent = root.AddComponent(new CanvasComponent(isScreenSpace: false));
-        canvasComponent.Canvas.Width = 200;
-        canvasComponent.Canvas.Height = 100;
+        canvasComponent.Width = 200;
+        canvasComponent.Height = 100;
 
         var child = new TestEntity();
         root.AddChild(child);
@@ -265,5 +235,79 @@ public class AnchorComponentTests : IDisposable
         anchor.Update(new GameTime());
 
         Assert.Equal(new Vector2(10, 20), entity.Position);
+    }
+
+    // ===== Anchor + GUI alignment interplay =====
+
+    private sealed class RecordingLabel : LabelComponent
+    {
+        protected override IGuiFont? ResolveFont(string assetName) => new FakeFont();
+    }
+
+    [Fact]
+    public void Update_WithCenterAlignedLabel_CentersContentOnAnchor()
+    {
+        var root = new TestEntity();
+        root.AddComponent(new CanvasComponent { Width = 800, Height = 600 });
+        var child = new TestEntity();
+        root.AddChild(child);
+        var label = child.AddComponent(new RecordingLabel { FontAsset = "Fonts/base" });
+        var anchor = child.AddComponent(new AnchorComponent(AnchorPreset.MiddleCenter, Vector2.Zero));
+        label.Text = "Hi"; // measured (20, 20)
+
+        anchor.Update(new GameTime());
+
+        // Content center lands on the canvas center (400, 300); top-left is half a glyph back.
+        Assert.Equal(new Vector2(390, 290), child.LocalPosition);
+    }
+
+    [Fact]
+    public void Update_WithTopCenterAnchor_CentersHorizontallyOnly()
+    {
+        var root = new TestEntity();
+        root.AddComponent(new CanvasComponent { Width = 800, Height = 600 });
+        var child = new TestEntity();
+        root.AddChild(child);
+        var label = child.AddComponent(new RecordingLabel { FontAsset = "Fonts/base" });
+        var anchor = child.AddComponent(new AnchorComponent(AnchorPreset.TopCenter, new Vector2(0, 40)));
+        label.Text = "Hi"; // measured (20, 20)
+
+        anchor.Update(new GameTime());
+
+        // Centered horizontally on (400, 40); top edge stays at the anchor's y.
+        Assert.Equal(new Vector2(390, 40), child.LocalPosition);
+    }
+
+    [Fact]
+    public void Update_WithRightAlignedLabel_PlacesContentRightEdgeOnAnchor()
+    {
+        var root = new TestEntity();
+        root.AddComponent(new CanvasComponent { Width = 800, Height = 600 });
+        var child = new TestEntity();
+        root.AddChild(child);
+        var label = child.AddComponent(new RecordingLabel { FontAsset = "Fonts/base" });
+        label.Text = "Hi"; // measured (20, 20)
+        var anchor = child.AddComponent(new AnchorComponent(AnchorPreset.TopRight, new Vector2(-8, 16)));
+
+        anchor.Update(new GameTime());
+
+        // Right edge on (800 - 8, 16) → top-left at (772, 16).
+        Assert.Equal(new Vector2(772, 16), child.LocalPosition);
+    }
+
+    [Fact]
+    public void Update_WithLeftTopAlignedLabel_AnchorIsTopLeftCorner()
+    {
+        var root = new TestEntity();
+        root.AddComponent(new CanvasComponent { Width = 800, Height = 600 });
+        var child = new TestEntity();
+        root.AddChild(child);
+        var label = child.AddComponent(new RecordingLabel { FontAsset = "Fonts/base" }); // Left/Top by default
+        label.Text = "Hi";
+        var anchor = child.AddComponent(new AnchorComponent(AnchorPreset.TopLeft, new Vector2(16, 16)));
+
+        anchor.Update(new GameTime());
+
+        Assert.Equal(new Vector2(16, 16), child.LocalPosition);
     }
 }

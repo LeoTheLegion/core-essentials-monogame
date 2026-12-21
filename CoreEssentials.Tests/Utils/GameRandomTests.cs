@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using Xunit;
 using CoreEssentials.Utils;
@@ -129,5 +130,21 @@ public class GameRandomTests
             Assert.True(v.X >= -1f && v.X <= 1f);
             Assert.True(v.Y >= -1f && v.Y <= 1f);
         }
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task ConcurrentAccess_ReturnsInRangeValuesWithoutThrowing()
+    {
+        // A shared System.Random corrupts state under parallel access; the
+        // ThreadStatic instance must stay in range from every thread.
+        await System.Threading.Tasks.Task.WhenAll(
+            Enumerable.Range(0, 8).Select(_ => System.Threading.Tasks.Task.Run(() =>
+            {
+                for (var i = 0; i < 1_000; i++)
+                {
+                    Assert.InRange(GameRandom.Next(10), 0, 9);
+                    Assert.InRange(GameRandom.NextFloat(), 0f, 1f);
+                }
+            })));
     }
 }

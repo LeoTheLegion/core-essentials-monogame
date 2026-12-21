@@ -1,0 +1,22 @@
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+
+namespace CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components.BuiltIn;
+
+/// <summary>
+/// The minimal <see cref="SpriteBatch"/> surface GUI components draw through. Production
+/// forwards each call to a real <see cref="SpriteBatch"/> (see
+/// <c>EntitySystem</c>'s screen-space pass); tests supply a recording fake so draw
+/// position, color, scale and opacity can be asserted without a graphics device.
+/// </summary>
+public interface IGuiDrawTarget
+{
+    /// <summary>Draws a filled rectangle in screen space.</summary>
+    void DrawRectangle(Vector2 position, Vector2 size, Color color);
+
+    /// <summary>Draws a texture stretched to fill the given rectangle, tinted.</summary>
+    void DrawTexture(Texture2D texture, Vector2 position, Vector2 size, Color tint);
+
+    /// <summary>Draws <paramref name="text"/> with <paramref name="font"/> at <paramref name="position"/>.</summary>
+    void DrawString(SpriteFont font, string text, Vector2 position, Color color, float rotation, Vector2 origin, Vector2 scale);
+}

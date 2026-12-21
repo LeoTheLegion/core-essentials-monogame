@@ -158,7 +158,9 @@
                         </Component>
                     </Components>
                 </EntityDefinition>
-            </Entities>
+    <!-- Previous/Next navigation buttons: declared once in Scenes/loading.xml,
+         tagged "persist" so SceneManager carries them into every scene. -->
+</Entities>
         </System>
     </GameSystems>
 </Scene>

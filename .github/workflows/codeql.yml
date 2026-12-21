@@ -1,0 +1,58 @@
+name: CodeQL
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - "**/*.cs"
+      - "**/*.csproj"
+      - "**/*.sln"
+      - .github/workflows/codeql.yml
+      - .github/codeql/codeql-config.yml
+  pull_request:
+    branches: [main, master]
+    paths:
+      - "**/*.cs"
+      - "**/*.csproj"
+      - "**/*.sln"
+      - .github/workflows/codeql.yml
+      - .github/codeql/codeql-config.yml
+  schedule:
+    # Weekly re-scan of the default branch so new query packs catch old code.
+    - cron: "20 5 * * 1"
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  analyze:
+    name: Analyze (C#)
+    runs-on: ubuntu-latest
+    # MonoGame.Framework.DesktopGL ships a net8.0-only lib; it is referenced
+    # from net10.0 projects, which the .NET SDK resolves via nearest-TFM.
+    # The web head is excluded from this build: its MonoGame WebGL2 runtime
+    # packages are only available from the local feed (see docs/WebGL2.md).
+    # CodeQL still analyzes its source via the extractor's file scan.
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: csharp
+          config-file: ./.github/codeql/codeql-config.yml
+
+      - name: Restore and build CoreEssentials
+        run: |
+          dotnet restore CoreEssentials/CoreEssentials.csproj
+          dotnet build CoreEssentials/CoreEssentials.csproj --no-restore -c Release
+
+      - name: Analyze
+        uses: github/codeql-action/analyze@v3

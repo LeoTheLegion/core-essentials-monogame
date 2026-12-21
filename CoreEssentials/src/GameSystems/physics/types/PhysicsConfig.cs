@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Xml.Linq;
 using CoreEssentials.Assets;
+using CoreEssentials.Utils;
 using Microsoft.Xna.Framework;
 
 namespace CoreEssentials.GameSystems.Physics.Types;
@@ -113,7 +114,7 @@ public sealed class PhysicsConfig
         if (string.IsNullOrWhiteSpace(xmlData))
             throw new FormatException("Physics config XML is empty.");
 
-        var doc = XDocument.Parse(xmlData);
+        var doc = SafeXml.Parse(xmlData);
         var root = doc.Root
             ?? throw new FormatException("Physics config XML is empty.");
 

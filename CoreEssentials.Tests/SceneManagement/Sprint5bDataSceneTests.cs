@@ -8,8 +8,6 @@ using CoreEssentials.Assets;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components.BuiltIn;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Serialization;
-using CoreEssentials.GUI;
-using CoreEssentials.GUI.Internal;
 using CoreEssentials.Playground;
 using CoreEssentials.Playground.Components;
 using CoreEssentials.Scenes;
@@ -24,14 +22,11 @@ namespace CoreEssentials.Tests.SceneManagement
     /// </summary>
     public class Sprint5bDataSceneTests : IDisposable
     {
-        private readonly Game _mockGame;
 
         public Sprint5bDataSceneTests()
         {
             // GuiAnchorDemo carries Canvas/Label/Button components, which require the GUI engine to be
             // initialized (the real game does this at startup). Use a mock game with a known screen rect.
-            _mockGame = new Game1();
-            GUIManager.Init(_mockGame, 1280, 720);
         }
 
         [Fact]
@@ -183,8 +178,6 @@ namespace CoreEssentials.Tests.SceneManagement
         public void Dispose()
         {
             if (_disposed) return;
-            _mockGame?.Dispose();
-            EngineResolver.GetEngine()?.Shutdown();
             _disposed = true;
             GC.SuppressFinalize(this);
         }

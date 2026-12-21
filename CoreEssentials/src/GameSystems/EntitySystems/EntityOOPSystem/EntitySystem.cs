@@ -260,6 +260,63 @@ public class EntitySystem : GameSystem, IUpdateGameSystem, IDrawGameSystem, IFix
     }
 
     /// <summary>
+    /// Draws every active entity that lives under a screen-space <see cref="Components.BuiltIn.CanvasComponent"/>
+    /// (including the canvas owner itself) in registration order, in its own identity-matrix
+    /// batch. GUI components compute screen-space positions themselves, so they must not
+    /// pass through the camera-transformed world passes. This is a separate pass from
+    /// <see cref="Draw(GameTime, SpriteBatch)"/> on purpose: <see cref="CoreEssentials.MainGame"/>
+    /// invokes it <em>after</em> the render pipeline's post passes, so full-screen overlays
+    /// (vignettes, color grades) dim the world but never the HUD.
+    /// </summary>
+    /// <param name="spriteBatch">The SpriteBatch used to draw the GUI.</param>
+    public void DrawScreenSpaceGui(SpriteBatch spriteBatch)
+        => DrawScreenSpaceGui(new SpriteBatchDrawTarget(spriteBatch));
+
+    /// <summary>
+    /// Device-free seam behind <see cref="DrawScreenSpaceGui(SpriteBatch)"/>: renders the
+    /// screen-space GUI into the given target so tests can assert batching and which
+    /// entities participate without a graphics device.
+    /// </summary>
+    /// <param name="target">The draw target to render the GUI into.</param>
+    internal void DrawScreenSpaceGui(IEntityDrawTarget target)
+    {
+        var guiEntities = new List<Entity>();
+        for (int i = 0; i < _entities.Count; i++)
+        {
+            var entity = _entities[i];
+            if (entity.GetActive() && IsScreenSpaceGuiEntity(entity))
+                guiEntities.Add(entity);
+        }
+
+        if (guiEntities.Count == 0)
+            return;
+
+        target.Begin(null, null);
+        foreach (var entity in guiEntities)
+            target.DrawEntity(entity);
+        target.End();
+    }
+
+    /// <summary>
+    /// True when the entity itself owns a screen-space <see cref="Components.BuiltIn.CanvasComponent"/>
+    /// or any ancestor does — i.e. the entity belongs to a screen-space GUI subtree.
+    /// </summary>
+    internal static bool IsScreenSpaceGuiEntity(Entity entity)
+    {
+        var current = entity;
+        while (current != null)
+        {
+            if (current.TryGetComponent<Components.BuiltIn.CanvasComponent>(out var canvas)
+                && canvas != null && canvas.IsScreenSpace)
+                return true;
+
+            current = current.Parent;
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Groups, partitions, and renders every active entity through <paramref name="target"/>. This is the
     /// device-free seam: production passes a <see cref="SpriteBatchDrawTarget"/> wrapping the real
     /// SpriteBatch; tests pass a recording fake so the grouping / effect-partition / Begin-End logic can be
@@ -287,6 +344,11 @@ public class EntitySystem : GameSystem, IUpdateGameSystem, IDrawGameSystem, IFix
         {
             var entity = _entities[i];
             if (!entity.GetActive())
+                continue;
+
+            // Screen-space GUI entities draw in the identity-matrix pass (see
+            // DrawScreenSpaceGui), never through the camera-transformed world passes.
+            if (IsScreenSpaceGuiEntity(entity))
                 continue;
 
             var texture = entity.BatchTexture;
@@ -1008,6 +1070,11 @@ public class EntitySystem : GameSystem, IUpdateGameSystem, IDrawGameSystem, IFix
 
         foreach (var entity in CollectSubtree(root))
         {
+            // Never register the same instance twice: a duplicate entry would update
+            // (and draw) the entity twice per frame, double-firing button clicks.
+            if (_entities.Contains(entity))
+                continue;
+
             entity.SetGameSystem(this);
             entity.EnsureId();
             entity.SortSequence = _nextSortSequence++;

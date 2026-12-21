@@ -5,8 +5,6 @@ using System.Xml.Linq;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Serialization;
-using CoreEssentials.GUI;
-using CoreEssentials.GUI.Internal;
 using Microsoft.Xna.Framework;
 using Xunit;
 
@@ -21,15 +19,10 @@ namespace CoreEssentials.Tests.GameSystems.EntitySystems.EntityOOPsystem.Seriali
 public class CommandBindingTests : IDisposable
 {
     private readonly EntitySystem _system = new();
-    private readonly Game _mockGame;
     private bool _disposed;
 
     public CommandBindingTests()
     {
-        // The component-factory regression tests construct real Canvas components, which
-        // create Myra widgets — the GUI engine must be up.
-        _mockGame = new Game1();
-        GUIManager.Init(_mockGame, 800, 600);
     }
 
     // ──────────────────────────── Command form (SendMessage style) ────────────────────────────
@@ -441,8 +434,6 @@ public class CommandBindingTests : IDisposable
         if (disposing)
         {
             _system.Dispose();
-            EngineResolver.GetEngine().Shutdown();
-            _mockGame.Dispose();
         }
         _disposed = true;
     }
@@ -496,7 +487,7 @@ public class ExplodingComponent : EntityComponent
 {
     public event Action? Boom;
 
-    public void OnBoom() => throw new InvalidOperationException("boom");
+    public static void OnBoom() => throw new InvalidOperationException("boom");
 
     /// <summary>Raises <see cref="Boom"/>.</summary>
     public void RaiseBoom() => Boom?.Invoke();
@@ -530,8 +521,14 @@ public class ActionIntComponent : EntityComponent
 public class FuncComponent : EntityComponent
 {
     // Looked up by name from XML and inspected (never invoked) to prove the binder rejects
-    // non-Action/EventHandler signatures; kept as a reflection fixture.
-    public event Func<int, bool>? Predicate; // NOSONAR
+    // non-Action/EventHandler signatures. The accessors keep the compiler happy (the event is
+    // "used") while the binder continues to reflect over members by name as it did before.
+    public event Func<int, bool>? Predicate
+    {
+        add => _predicate += value;
+        remove => _predicate -= value;
+    }
+    private Func<int, bool>? _predicate;
 
     public void OnX()
     {
@@ -544,7 +541,12 @@ public class FuncComponent : EntityComponent
 public class DeliverMismatchComponent : EntityComponent
 {
     // Looked up by name from XML to prove a payload-less Action can't satisfy a parameterized handler.
-    public event Action? Go; // NOSONAR
+    public event Action? Go
+    {
+        add => _go += value;
+        remove => _go -= value;
+    }
+    private Action? _go;
 
     public void NeedsArg(int ignored)
     {
@@ -556,10 +558,16 @@ public class DeliverMismatchComponent : EntityComponent
 public class MismatchParamComponent : EntityComponent
 {
     // Looked up by name from XML to prove an EventArgs payload can't feed a string parameter.
-    public event EventHandler? Fired; // NOSONAR
+    public event EventHandler? Fired
+    {
+        add => _fired += value;
+        remove => _fired -= value;
+    }
+    private EventHandler? _fired;
 
     public void OnStr(string s)
     {
         // Intentionally empty: unreachable stub for the negative "parameter not assignable" test.
     }
 }
+

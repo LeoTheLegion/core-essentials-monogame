@@ -6,13 +6,14 @@ using System.Reflection;
 using System.Xml.Linq;
 using System.Globalization;
 using Microsoft.Xna.Framework;
+using CoreEssentials.Utils;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components;
 
 namespace CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Serialization;
 
 /// <summary>
 /// Static utility class for serializing and deserializing entities from XML.
-/// Mirrors the pattern established by <see cref="GUI.GuiSerializer"/> for UI widgets.
+/// Mirrors the pattern established by the GUI serializer for UI widgets.
 /// </summary>
 public static class EntitySerializer
 {
@@ -96,7 +97,7 @@ public static class EntitySerializer
     {
         try
         {
-            var doc = XDocument.Parse(xmlData);
+            var doc = SafeXml.Parse(xmlData);
             var root = doc.Root;
 
             if (root == null || !string.Equals(root.Name.LocalName, expectedName, StringComparison.OrdinalIgnoreCase))
@@ -265,10 +266,16 @@ public static class EntitySerializer
         }
     }
 
-    /// <summary>Handles properties that have special migration logic (e.g., Scale moved from SpriteComponent to Entity).</summary>
+    /// <summary>
+    /// Handles properties that have special migration logic. <c>Scale</c> lives on the
+    /// entity's transform now (not on the component), so a component-level <c>Scale</c>
+    /// property in XML is applied to the entity instead — for sprites and for GUI
+    /// components (Label/Button), which draw scaled from the entity transform.
+    /// </summary>
     private static void HandleSpecialProperties(Entity entity, EntityComponent component, string propertyName, string propertyValue)
     {
-        if (propertyName != "Scale" || component is not Components.BuiltIn.SpriteComponent)
+        if (propertyName != "Scale" ||
+            component is not (Components.BuiltIn.SpriteComponent or Components.BuiltIn.LabelComponent or Components.BuiltIn.ButtonComponent))
             return;
 
         var parts = propertyValue.Split(',');

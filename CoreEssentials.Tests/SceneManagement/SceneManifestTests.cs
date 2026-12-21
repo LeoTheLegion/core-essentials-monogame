@@ -129,17 +129,13 @@ public class SceneManifestTests
     [InlineData(2, 1)]
     public void PreviousOf_InnerIndex_ReturnsPreviousPosition(int index, int expected)
     {
-        var manifest = SceneManifest.Parse(FullXml);
-
-        Assert.Equal(expected, manifest.PreviousOf(index));
+        Assert.Equal(expected, SceneManifest.PreviousOf(index));
     }
 
     [Fact]
     public void PreviousOf_FirstIndex_ClampsAtStart()
     {
-        var manifest = SceneManifest.Parse(FullXml);
-
-        Assert.Equal(0, manifest.PreviousOf(0));
+        Assert.Equal(0, SceneManifest.PreviousOf(0));
     }
 
     // --- Loading-screen resolution -----------------------------------------

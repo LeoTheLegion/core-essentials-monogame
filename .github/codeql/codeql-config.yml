@@ -1,0 +1,14 @@
+name: "CodeQL (C#)"
+queries:
+  - name: Security and quality
+    uses: security-extended
+paths:
+  - CoreEssentials
+  - CoreEssentials.Playground
+  - CoreEssentials.Playground.Desktop
+  - CoreEssentials.Playground.Web
+  - CoreEssentials.Tests
+paths-ignore:
+  - "**/bin/**"
+  - "**/obj/**"
+  - CoreEssentials.Playground.Web/wwwroot

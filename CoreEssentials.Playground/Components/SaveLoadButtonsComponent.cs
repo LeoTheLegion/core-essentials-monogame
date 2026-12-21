@@ -1,18 +1,16 @@
-using System;
 using Microsoft.Xna.Framework;
+using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components;
-using CoreEssentials.GUI;
-using CoreEssentials.GUI.Factory;
-using CoreEssentials.GUI.Types;
+using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components.BuiltIn;
 
 namespace CoreEssentials.Playground.Components;
 
 /// <summary>
-/// Declaratively reproduces the save/load GUI buttons that used to live in a scene subclass, so
-/// the scene can be pure data. On attach it creates two text buttons (save and load) at
-/// configurable positions/sizes, wires their clicks to the owning entity system's
-/// <c>SaveState</c>/<c>LoadState</c>, and adds them to the GUI root. On detach it removes both
-/// widgets so a scene unload leaves no dangling UI.
+/// Declaratively reproduces the save/load GUI buttons, so the scene can be pure
+/// data. On attach it creates two child entities carrying <see cref="ButtonComponent"/>s
+/// (save and load) at configurable positions/sizes, wires their clicks to the owning
+/// entity system's <c>SaveState</c>/<c>LoadState</c>, and parents them under the
+/// owning entity so a scene unload removes them with the tree.
 /// <code>
 /// &lt;Component Type="SaveLoadButtonsComponent"&gt;
 ///   &lt;Properties&gt;
@@ -22,8 +20,9 @@ namespace CoreEssentials.Playground.Components;
 ///   &lt;/Properties&gt;
 /// &lt;/Component&gt;
 /// </code>
-/// Button creation, GUI add/remove, and the save/load calls are small <c>protected virtual</c>
-/// seams so unit tests can observe them without a live GUI engine or entity system.
+/// Child creation, button wiring, and the save/load calls are small
+/// <c>protected virtual</c> seams so unit tests can observe them without a live
+/// GUI engine or entity system.
 /// </summary>
 public class SaveLoadButtonsComponent : EntityComponent
 {
@@ -39,36 +38,27 @@ public class SaveLoadButtonsComponent : EntityComponent
     /// <summary>Position of the save button (pixels).</summary>
     public Vector2 SaveButtonPosition { get; set; } = new(20, 20);
 
-    /// <summary>Size of the save button (pixels).</summary>
-    public Vector2 SaveButtonSize { get; set; } = new(200, 50);
-
     /// <summary>Position of the load button (pixels).</summary>
     public Vector2 LoadButtonPosition { get; set; } = new(20, 80);
 
-    /// <summary>Size of the load button (pixels).</summary>
-    public Vector2 LoadButtonSize { get; set; } = new(200, 50);
-
-    private IButton? _saveButton;
-    private IButton? _loadButton;
+    private ButtonComponent? _saveButton;
+    private ButtonComponent? _loadButton;
+    private Entity? _saveHost;
+    private Entity? _loadHost;
 
     /// <inheritdoc />
     public override void OnAttach()
     {
-        _saveButton = CreateSaveButton();
-        if (_saveButton != null)
-        {
-            PositionAndSize(_saveButton, SaveButtonPosition, SaveButtonSize);
-            _saveButton.Clicked += _ => Save();
-            AddWidget(_saveButton);
-        }
+        _saveHost = CreateButtonHost(ButtonSlot.Save, SaveButtonPosition, SaveButtonLabel, Save);
+        _loadHost = CreateButtonHost(ButtonSlot.Load, LoadButtonPosition, LoadButtonLabel, Load);
 
-        _loadButton = CreateLoadButton();
-        if (_loadButton != null)
-        {
-            PositionAndSize(_loadButton, LoadButtonPosition, LoadButtonSize);
-            _loadButton.Clicked += _ => Load();
-            AddWidget(_loadButton);
-        }
+        // Children created here (after the scene's subtree build) are not in the
+        // system's flat entity list, so Update/Render would never reach them.
+        // Adopt the whole subtree so the buttons update and draw.
+        if (_saveHost != null)
+            EntitySystem?.AdoptEntity(_saveHost);
+        if (_loadHost != null)
+            EntitySystem?.AdoptEntity(_loadHost);
     }
 
     /// <inheritdoc />
@@ -76,29 +66,73 @@ public class SaveLoadButtonsComponent : EntityComponent
     {
         if (_saveButton != null)
         {
-            RemoveWidget(_saveButton);
+            _saveButton.Clicked -= Save;
             _saveButton = null;
         }
         if (_loadButton != null)
         {
-            RemoveWidget(_loadButton);
+            _loadButton.Clicked -= Load;
             _loadButton = null;
         }
+
+        if (_saveHost != null)
+        {
+            EntitySystem?.DetachEntity(_saveHost);
+            if (Owner != null)
+                Owner.RemoveChild(_saveHost);
+        }
+        if (_loadHost != null)
+        {
+            EntitySystem?.DetachEntity(_loadHost);
+            if (Owner != null)
+                Owner.RemoveChild(_loadHost);
+        }
+
+        _saveHost = null;
+        _loadHost = null;
     }
 
     // ── Testability seams ────────────────────────────────────────────────────────
 
-    /// <summary>Creates the save button. Virtual so unit tests can inject a fake widget.</summary>
-    protected virtual IButton? CreateSaveButton() => WidgetFactory.CreateTextButton(SaveButtonLabel);
+    /// <summary>Which button a host represents, so tests can tell save from load.</summary>
+    protected enum ButtonSlot { Save, Load }
 
-    /// <summary>Creates the load button. Virtual so unit tests can inject a fake widget.</summary>
-    protected virtual IButton? CreateLoadButton() => WidgetFactory.CreateTextButton(LoadButtonLabel);
+    /// <summary>
+    /// Creates a child entity carrying a <see cref="ButtonComponent"/> at the given
+    /// position, parents it under the owning entity, and wires its click. Virtual so
+    /// unit tests can observe creation and wiring.
+    /// </summary>
+    protected virtual Entity? CreateButtonHost(ButtonSlot slot, Vector2 position, string label, System.Action onClick)
+    {
+        if (Owner == null)
+            return null;
 
-    /// <summary>Adds a widget to the GUI root. Virtual so unit tests can observe the wiring.</summary>
-    protected virtual void AddWidget(IWidget widget) => GUIManager.AddWidget(widget);
+        var host = new GameObjectEntity();
+        Owner.AddChild(host);
+        host.LocalPosition = position; // parented: LocalPosition is the canvas-relative offset
 
-    /// <summary>Removes a widget from the GUI root. Virtual so unit tests can observe cleanup.</summary>
-    protected virtual void RemoveWidget(IWidget widget) => GUIManager.RemoveWidget(widget);
+        var button = CreateButton(label);
+        if (button == null)
+            return host;
+
+        button.Clicked += onClick;
+        host.AddComponent(button);
+
+        if (slot == ButtonSlot.Save)
+            _saveButton = button;
+        else
+            _loadButton = button;
+
+        return host;
+    }
+
+    /// <summary>Creates the button for a host. Virtual so unit tests can inject a recording button.</summary>
+    protected virtual ButtonComponent? CreateButton(string label)
+        => new ButtonComponent(label)
+        {
+            FontAsset = "Fonts/base",
+            BackgroundTint = new Color(40, 40, 40, 200),
+        };
 
     /// <summary>Saves the entity system's state to <see cref="SaveFilePath"/>.</summary>
     protected virtual void Save()
@@ -107,13 +141,4 @@ public class SaveLoadButtonsComponent : EntityComponent
     /// <summary>Loads the entity system's state from <see cref="SaveFilePath"/>.</summary>
     protected virtual void Load()
         => EntitySystem?.LoadState(SaveFilePath);
-
-    private static void PositionAndSize(IButton button, Vector2 position, Vector2 size)
-    {
-        button.Position = position;
-        button.AutoWidth = false;
-        button.Width = size.X;
-        button.AutoHeight = false;
-        button.Height = size.Y;
-    }
 }

@@ -197,6 +197,62 @@ namespace CoreEssentials.Tests.GameSystems.EntitySystems.EntityOOPsystem
             Assert.Equal(2, target.EndCount);
         }
 
+        // ────────────────────── DrawScreenSpaceGui (separate pass) ──────────────────────
+
+        [Fact]
+        public void DrawScreenSpaceGui_DrawsOnlyEntitiesUnderScreenSpaceCanvas()
+        {
+            var system = CreateSystem();
+            var canvasRoot = system.CreateEntity<TestEntity>();
+            canvasRoot.AddComponent(new CanvasComponent(isScreenSpace: true));
+            var child = new TestEntity();
+            canvasRoot.AddChild(child);
+            var worldEntity = system.CreateEntity<TestEntity>();
+            system.AdoptEntity(child);
+
+            var target = new RecordingTarget();
+            system.DrawScreenSpaceGui(target);
+
+            Assert.Equal(2, target.DrawCount);
+            Assert.Contains("draw:" + canvasRoot.Id, target.Ops);
+            Assert.Contains("draw:" + child.Id, target.Ops);
+            Assert.DoesNotContain("draw:" + worldEntity.Id, target.Ops);
+            Assert.Equal(1, target.BeginCount);
+            Assert.Equal(1, target.EndCount);
+        }
+
+        [Fact]
+        public void DrawScreenSpaceGui_ExcludesWorldSpaceCanvasAndInactiveEntities()
+        {
+            var system = CreateSystem();
+            var worldCanvas = system.CreateEntity<TestEntity>();
+            worldCanvas.AddComponent(new CanvasComponent(isScreenSpace: false));
+            var hiddenCanvas = system.CreateEntity<TestEntity>();
+            hiddenCanvas.AddComponent(new CanvasComponent(isScreenSpace: true));
+            hiddenCanvas.SetActive(false);
+
+            var target = new RecordingTarget();
+            system.DrawScreenSpaceGui(target);
+
+            Assert.Empty(target.Ops); // no batch opened at all when nothing participates
+        }
+
+        [Fact]
+        public void RenderEntities_ExcludesScreenSpaceGuiEntities()
+        {
+            var system = CreateSystem();
+            var canvasRoot = system.CreateEntity<TestEntity>();
+            canvasRoot.AddComponent(new CanvasComponent(isScreenSpace: true));
+            var worldEntity = system.CreateEntity<TestEntity>();
+
+            var target = new RecordingTarget();
+            system.RenderEntities(target);
+
+            Assert.Equal(1, target.DrawCount);
+            Assert.Contains("draw:" + worldEntity.Id, target.Ops);
+            Assert.DoesNotContain("draw:" + canvasRoot.Id, target.Ops);
+        }
+
         // ────────────────────── Pure-logic: CreateEntity / Unstarted / Clear ──────────────────────
 
         [Fact]

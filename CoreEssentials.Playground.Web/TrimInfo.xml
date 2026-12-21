@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<linker>
+  <!--
+    Trimming roots for CoreEssentials' reflection-based activation.
+
+    AssetManager.LoadAsset<T> constructs assets with
+    Activator.CreateInstance(typeof(T), new object[] { assetName }), and the
+    scene/prefab loaders discover component and system types with
+    Assembly.GetTypes() + Activator.CreateInstance. Without roots the linker
+    strips those constructors/types and web boot fails with
+    MissingConstructor_Name / MissingMethod_Name. Root the whole CoreEssentials
+    assembly for the spike; tighten to individual types/namespaces once the
+    web-supported surface is known.
+
+    NOTE: this ILLink version reads fullname attributes (not name) in
+    TrimmerRootDescriptor files.
+  -->
+  <assembly fullname="CoreEssentials">
+    <type fullname="*" preserve="all" />
+  </assembly>
+  <assembly fullname="CoreEssentials.Playground">
+    <namespace fullname="CoreEssentials.Playground" preserve="all" />
+    <namespace fullname="CoreEssentials.Playground.Components" preserve="all" />
+  </assembly>
+</linker>

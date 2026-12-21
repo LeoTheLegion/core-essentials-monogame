@@ -190,13 +190,13 @@
                     </Components>
                 </EntityDefinition>
 
-                <!-- Entity debug visualization, ON at start; F3 toggles it. -->
+                <!-- Entity debug visualization, OFF at start; F3 toggles it. -->
                 <EntityDefinition Type="CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.GameObjectEntity" Id="debugToggle">
                     <Position X="0" Y="0" />
                     <Components>
                         <Component Type="CoreEssentials.Playground.Components.DebugToggleComponent">
                             <Properties>
-                                <Property Name="StartEnabled" Value="true" />
+                                <Property Name="StartEnabled" Value="false" />
                                 <Property Name="ShowEntityBounds" Value="true" />
                                 <Property Name="ShowEntityIds" Value="true" />
                                 <Property Name="ShowEntityTags" Value="true" />

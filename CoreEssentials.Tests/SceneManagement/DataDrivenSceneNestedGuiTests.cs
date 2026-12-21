@@ -5,7 +5,6 @@ using CoreEssentials.Assets;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components.BuiltIn;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Serialization;
-using CoreEssentials.GUI;
 using CoreEssentials.Scenes;
 using CoreEssentials.Tests.Coroutines;
 
@@ -19,27 +18,8 @@ namespace CoreEssentials.Tests.SceneManagement
     /// The fix makes DataDrivenScene build + link the whole subtree first, then attach components
     /// pre-order (parents before children), matching EntityPrefabLoader.
     /// </summary>
-    public class DataDrivenSceneNestedGuiTests : IDisposable
+    public class DataDrivenSceneNestedGuiTests
     {
-        private readonly Game _mockGame;
-
-        public DataDrivenSceneNestedGuiTests()
-        {
-            // Canvas/Label components require the GUI engine to be initialized (as in a running game).
-            _mockGame = new Game1();
-            GUIManager.Init(_mockGame, 800, 600);
-        }
-
-        private bool _disposed;
-
-        public void Dispose()
-        {
-            if (_disposed) return;
-            _mockGame?.Dispose();
-            CoreEssentials.GUI.Internal.EngineResolver.GetEngine()?.Shutdown();
-            _disposed = true;
-            GC.SuppressFinalize(this);
-        }
 
         [Fact]
         public void NestedCanvasRootAndLabelChild_Loads_WithoutThrowing()

@@ -1,69 +1,40 @@
 using System;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components.BuiltIn;
-using CoreEssentials.GUI;
-using CoreEssentials.GUI.Factory;
-using CoreEssentials.GUI.Internal;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using Xunit;
 
 namespace CoreEssentials.Tests.GameSystems.EntitySystems.EntityOOPsystem;
 
-public class CanvasComponentTests : IDisposable
+/// <summary>
+/// Tests for the entity-focused <see cref="CanvasComponent"/>: a marker on an entity
+/// that makes it the root of a UI subtree. Position/scale come from the entity
+/// transform; width/height are explicit world-space extents.
+/// </summary>
+public class CanvasComponentTests
 {
-    private readonly Game _mockGame;
-    private bool _disposed;
-
-    public CanvasComponentTests()
-    {
-        // Create a real Game instance and initialize the GUI engine (MyraEnvironment setup).
-        _mockGame = new Game1();
-        GUIManager.Init(_mockGame, 800, 600);
-    }
-
-    public void Dispose()
-    {
-        Dispose(true);
-        GC.SuppressFinalize(this);
-    }
-
-    protected virtual void Dispose(bool disposing)
-    {
-        if (_disposed) return;
-        if (disposing)
-        {
-            _mockGame?.Dispose();
-
-            // Shutdown the engine to clean up internal state.
-            var engine = EngineResolver.GetEngine();
-            engine.Shutdown();
-        }
-        _disposed = true;
-    }
-
-    private class TestEntity : Entity
+    private sealed class TestEntity : Entity
     {
         public override void Update(GameTime gameTime) { }
-        public override void Render(Microsoft.Xna.Framework.Graphics.SpriteBatch _spriteBatch) { }
+        public override void Render(SpriteBatch spriteBatch) { }
     }
 
     // ===== Construction =====
 
     [Fact]
-    public void Constructor_Default_CreatesScreenSpaceCanvas()
+    public void Constructor_Default_IsScreenSpace()
     {
         var component = new CanvasComponent();
 
-        Assert.NotNull(component.Canvas);
         Assert.True(component.IsScreenSpace);
     }
 
     [Fact]
-    public void Constructor_WorldSpace_CreatesWorldSpaceCanvas()
+    public void Constructor_WorldSpace_IsNotScreenSpace()
     {
         var component = new CanvasComponent(isScreenSpace: false);
 
-        Assert.NotNull(component.Canvas);
         Assert.False(component.IsScreenSpace);
     }
 
@@ -84,70 +55,21 @@ public class CanvasComponentTests : IDisposable
         Assert.True(component.IsScreenSpace);
     }
 
-    // ===== Widget management =====
-
     [Fact]
-    public void AddWidget_AddsToCanvasChildren()
+    public void Width_Height_DefaultToZero()
     {
         var component = new CanvasComponent();
-        var label = WidgetFactory.CreateLabel("Test");
 
-        component.AddWidget(label);
-
-        Assert.Contains(label, component.Canvas.Children);
+        Assert.Equal(0f, component.Width);
+        Assert.Equal(0f, component.Height);
     }
 
     [Fact]
-    public void RemoveWidget_RemovesFromCanvasChildren()
+    public void GetCanvasSize_WorldSpace_UsesExplicitSize()
     {
-        var component = new CanvasComponent();
-        var label = WidgetFactory.CreateLabel("Test");
-        component.AddWidget(label);
+        var component = new CanvasComponent(isScreenSpace: false) { Width = 200, Height = 100 };
 
-        component.RemoveWidget(label);
-
-        Assert.DoesNotContain(label, component.Canvas.Children);
-    }
-
-    // ===== Lifecycle =====
-
-    [Fact]
-    public void Update_SyncsCanvasPositionFromOwner()
-    {
-        var entity = new TestEntity();
-        var component = entity.AddComponent(new CanvasComponent());
-        entity.Position = new Vector2(100, 50);
-
-        component.Update(new GameTime());
-
-        Assert.Equal(new Vector2(100, 50), component.Canvas.Position);
-    }
-
-    [Fact]
-    public void Update_FollowsEntityPositionChanges()
-    {
-        var entity = new TestEntity();
-        var component = entity.AddComponent(new CanvasComponent());
-
-        entity.Position = new Vector2(10, 20);
-        component.Update(new GameTime());
-        entity.Position = new Vector2(300, 400);
-        component.Update(new GameTime());
-
-        Assert.Equal(new Vector2(300, 400), component.Canvas.Position);
-    }
-
-    [Fact]
-    public void OnDetach_CleansUpCanvasWidgets()
-    {
-        var entity = new TestEntity();
-        var component = entity.AddComponent(new CanvasComponent());
-        component.AddWidget(WidgetFactory.CreateLabel("Test"));
-        Assert.NotEmpty(component.Canvas.Children);
-
-        entity.RemoveComponent<CanvasComponent>();
-
-        Assert.Empty(component.Canvas.Children);
+        Assert.Equal((200f, 100f), component.GetCanvasSize());
     }
 
     // ===== Hierarchy lookup (FindCanvas / RequireCanvas) =====

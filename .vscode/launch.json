@@ -2,20 +2,29 @@
     "version": "0.2.0",
     "configurations": [
         {
-            // Use IntelliSense to find out which attributes exist for C# debugging
-            // Use hover for the description of the existing attributes
-            // For further information visit https://github.com/dotnet/vscode-csharp/blob/main/debugger-launchjson.md
-            "name": ".NET Core Launch (console)",
+            // Desktop deployment head (WindowsDX). The shared game lives in
+            // CoreEssentials.Playground (library); this launches the exe.
+            "name": "Playground (Desktop)",
             "type": "coreclr",
             "request": "launch",
-            "preLaunchTask": "build",
-            // If you have changed target frameworks, make sure to update the program path.
-            "program": "${workspaceFolder}/CoreEssentials.Playground/bin/Debug/net8.0-windows/CoreEssentials.Playground.dll",
+            "preLaunchTask": "build-desktop",
+            "program": "${workspaceFolder}/CoreEssentials.Playground.Desktop/bin/Debug/net10.0-windows/CoreEssentials.Playground.Desktop.dll",
             "args": [],
-            "cwd": "${workspaceFolder}/CoreEssentials.Playground",
-            // For more information about the 'console' field, see https://aka.ms/VSCode-CS-LaunchJson-Console
+            "cwd": "${workspaceFolder}/CoreEssentials.Playground.Desktop/bin/Debug/net10.0-windows",
             "console": "internalConsole",
             "stopAtEntry": false
+        },
+        {
+            // WebGL2 (browser-wasm) head. Publishes, serves wwwroot over HTTP,
+            // then opens the game in the browser via the JavaScript Debug
+            // Terminal. No coreclr debugger attach is possible for browser-wasm;
+            // use the browser's DevTools (and rebuild + refresh) to debug.
+            "name": "Playground (Web)",
+            "type": "chrome",
+            "request": "launch",
+            "preLaunchTask": "build-web",
+            "url": "http://localhost:8080/",
+            "webRoot": "${workspaceFolder}/CoreEssentials.Playground.Web/bin/Debug/net10.0/publish/wwwroot"
         },
         {
             "name": ".NET Core Attach",

@@ -2,6 +2,7 @@ using System;
 using System.Xml.Serialization;
 using System.IO;
 using CoreEssentials.Debugging;
+using CoreEssentials.Utils;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -13,6 +14,11 @@ namespace CoreEssentials.Assets;
 /// </summary>
 public class SpriteSheet : Asset
 {
+    private const string MetadataNotLoadedMessage = "Sprite sheet metadata is not loaded.";
+    private const string GridNotLoadedMessage = "Sprite sheet grid metadata is not loaded.";
+    private const string FramesNotInitializedMessage = "Sprite sheet frames are not initialized.";
+    private const string XmlNamespace = "https://schemas.coreessentials.monogame/2025/spritesheet";
+
     private Texture2DAsset? _texture;
     private SpriteSheetMetadata? _metaData;
     private Rectangle[]? _frames;
@@ -31,7 +37,7 @@ public class SpriteSheet : Asset
         {
             if (_metaData == null)
             {
-                throw new InvalidOperationException("Sprite sheet metadata is not loaded.");
+                throw new InvalidOperationException(MetadataNotLoadedMessage);
             }
             if (_metaData.Origin == null)
             {
@@ -61,11 +67,11 @@ public class SpriteSheet : Asset
         }
         if (_metaData.Grid == null)
         {
-            throw new InvalidOperationException("Sprite sheet grid metadata is not loaded.");
+            throw new InvalidOperationException(GridNotLoadedMessage);
         }
         // Calculate frame dimensions based on grid
-        int frameWidth = (int)(_texture.Width / _metaData.Grid.Columns);
-        int frameHeight = (int)(_texture.Height / _metaData.Grid.Rows);
+        int frameWidth = _texture.Width / _metaData.Grid.Columns;
+        int frameHeight = _texture.Height / _metaData.Grid.Rows;
         
         // Create frame rectangles for each cell in the grid
         _frames = new Rectangle[_metaData.Grid.Rows * _metaData.Grid.Columns];
@@ -87,54 +93,52 @@ public class SpriteSheet : Asset
 
     private void LoadFromXml(string name)
     {
-        var xml = (XMLAsset)AssetManager.LoadAsset<XMLAsset>(name);
+        var xml = AssetManager.LoadAsset<XMLAsset>(name);
         if (xml == null)
         {
-            throw new ArgumentNullException("xml", "XML data cannot be null.");
+            throw new ArgumentNullException(nameof(name), "XML data cannot be null.");
         }
 
         try
         {
-            XmlSerializer serializer = new XmlSerializer(typeof(SpriteSheetDataXml), "http://schemas.coreessentials.monogame/2025/spritesheet");
-            if (xml == null || xml.XMLContent == null)
+            XmlSerializer serializer = new XmlSerializer(typeof(SpriteSheetDataXml), XmlNamespace);
+            if (xml.XMLContent == null)
                 throw new InvalidOperationException("XML content is missing.");
-            using (StringReader reader = new StringReader(xml.XMLContent))
+
+            var xmlData = (SpriteSheetDataXml?)SafeXml.Deserialize(serializer, xml.XMLContent);
+
+            if (xmlData == null)
             {
-                var xmlData = (SpriteSheetDataXml?)serializer.Deserialize(reader);
-                
-                if (xmlData == null)
-                {
-                    throw new InvalidOperationException("Failed to deserialize XML sprite sheet metadata.");
-                }
-                if (xmlData.SourceType == null)
-                {
-                    throw new InvalidOperationException("Sprite sheet metadata source type cannot be null.");
-                }
-                if (xmlData.Grid == null)
-                {
-                    throw new InvalidOperationException("Sprite sheet metadata grid cannot be null.");
-                }
-                if (xmlData.Origin == null)
-                {
-                    throw new InvalidOperationException("Sprite sheet metadata origin cannot be null.");
-                }
-                // Convert XML data to SpriteMeta format
-                _metaData = new SpriteSheetMetadata
-                {
-                    SourceType = xmlData.SourceType,
-                    Source = xmlData.Source,
-                    Grid = new Grid
-                    {
-                        Rows = xmlData.Grid.Rows,
-                        Columns = xmlData.Grid.Columns
-                    },
-                    Origin = new Origin
-                    {
-                        X = xmlData.Origin.X,
-                        Y = xmlData.Origin.Y
-                    }
-                };
+                throw new InvalidOperationException("Failed to deserialize XML sprite sheet metadata.");
             }
+            if (xmlData.SourceType == null)
+            {
+                throw new InvalidOperationException("Sprite sheet metadata source type cannot be null.");
+            }
+            if (xmlData.Grid == null)
+            {
+                throw new InvalidOperationException("Sprite sheet metadata grid cannot be null.");
+            }
+            if (xmlData.Origin == null)
+            {
+                throw new InvalidOperationException("Sprite sheet metadata origin cannot be null.");
+            }
+            // Convert XML data to SpriteMeta format
+            _metaData = new SpriteSheetMetadata
+            {
+                SourceType = xmlData.SourceType,
+                Source = xmlData.Source,
+                Grid = new Grid
+                {
+                    Rows = xmlData.Grid.Rows,
+                    Columns = xmlData.Grid.Columns
+                },
+                Origin = new Origin
+                {
+                    X = xmlData.Origin.X,
+                    Y = xmlData.Origin.Y
+                }
+            };
         }
         catch (Exception ex)
         {
@@ -151,11 +155,11 @@ public class SpriteSheet : Asset
         {
             if (_metaData == null)
             {
-                throw new InvalidOperationException("Sprite sheet metadata is not loaded.");
+                throw new InvalidOperationException(MetadataNotLoadedMessage);
             }
             if (_metaData.Grid == null)
             {
-                throw new InvalidOperationException("Sprite sheet grid metadata is not loaded.");
+                throw new InvalidOperationException(GridNotLoadedMessage);
             }
             return _metaData.Grid.Rows;
         }
@@ -170,11 +174,11 @@ public class SpriteSheet : Asset
         {
             if (_metaData == null)
             {
-                throw new InvalidOperationException("Sprite sheet metadata is not loaded.");
+                throw new InvalidOperationException(MetadataNotLoadedMessage);
             }
             if (_metaData.Grid == null)
             {
-                throw new InvalidOperationException("Sprite sheet grid metadata is not loaded.");
+                throw new InvalidOperationException(GridNotLoadedMessage);
             }
             return _metaData.Grid.Columns;
         }
@@ -188,7 +192,7 @@ public class SpriteSheet : Asset
     {
         if (_frames == null)
         {
-            throw new InvalidOperationException("Sprite sheet frames are not initialized.");
+            throw new InvalidOperationException(FramesNotInitializedMessage);
         }
         return _frames.Length;
     }
@@ -201,7 +205,7 @@ public class SpriteSheet : Asset
     {
         if (_frames == null)
         {
-            throw new InvalidOperationException("Sprite sheet frames are not initialized.");
+            throw new InvalidOperationException(FramesNotInitializedMessage);
         }
         if (_frames.Length > 0)
         {
@@ -220,7 +224,7 @@ public class SpriteSheet : Asset
     {
         if (_frames == null)
         {
-            throw new InvalidOperationException("Sprite sheet frames are not initialized.");
+            throw new InvalidOperationException(FramesNotInitializedMessage);
         }
         if (index < 0 || index >= _frames.Length)
         {
@@ -240,15 +244,15 @@ public class SpriteSheet : Asset
     {
         if (_metaData == null)
         {
-            throw new InvalidOperationException("Sprite sheet metadata is not loaded.");
+            throw new InvalidOperationException(MetadataNotLoadedMessage);
         }
         if (_frames == null)
         {
-            throw new InvalidOperationException("Sprite sheet frames are not initialized.");
+            throw new InvalidOperationException(FramesNotInitializedMessage);
         }
         if (_metaData.Grid == null)
         {
-            throw new InvalidOperationException("Sprite sheet grid metadata is not loaded.");
+            throw new InvalidOperationException(GridNotLoadedMessage);
         }
         if (row < 0 || row >= _metaData.Grid.Rows || column < 0 || column >= _metaData.Grid.Columns)
         {
@@ -283,7 +287,7 @@ public class SpriteSheet : Asset
 
         if (_metaData == null)
         {
-            throw new InvalidOperationException("Sprite sheet metadata is not loaded.");
+            throw new InvalidOperationException(MetadataNotLoadedMessage);
         }
 
         if (_metaData.SourceType == null)
@@ -298,7 +302,7 @@ public class SpriteSheet : Asset
                 {
                     throw new InvalidOperationException("Sprite sheet metadata source cannot be null for texture2d.");
                 }
-                _texture = (Texture2DAsset)AssetManager.LoadAsset<Texture2DAsset>(_metaData.Source);
+                _texture = AssetManager.LoadAsset<Texture2DAsset>(_metaData.Source);
                 break;
             default:
                 throw new InvalidOperationException($"Unknown source type: {_metaData.SourceType}");
@@ -331,7 +335,7 @@ public class SpriteSheet : Asset
     /// <summary>
     /// Contains metadata about a sprite sheet, loaded from XML.
     /// </summary>
-    private class SpriteSheetMetadata
+    private sealed class SpriteSheetMetadata
     {
         /// <summary>
         /// Gets or sets the type of source for the sprite sheet (e.g., "texture2d").
@@ -357,7 +361,7 @@ public class SpriteSheet : Asset
     /// <summary>
     /// Represents the grid dimensions of a sprite sheet.
     /// </summary>
-    private class Grid
+    private sealed class Grid
     {
         /// <summary>
         /// Gets or sets the number of rows in the grid.
@@ -373,7 +377,7 @@ public class SpriteSheet : Asset
     /// <summary>
     /// Represents the origin point of a sprite (the pivot point for rotation and positioning).
     /// </summary>
-    private class Origin
+    private sealed class Origin
     {
         /// <summary>
         /// Gets or sets the X coordinate of the origin point.
@@ -389,7 +393,7 @@ public class SpriteSheet : Asset
     /// <summary>
     /// XML serializable class for sprite sheet data
     /// </summary>
-    [XmlRoot("SpriteSheetData", Namespace = "http://schemas.coreessentials.monogame/2025/spritesheet")]
+    [XmlRoot("SpriteSheetData", Namespace = XmlNamespace)]
     public class SpriteSheetDataXml
     {
         /// <summary>

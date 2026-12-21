@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Xml.Linq;
+using CoreEssentials.Utils;
 using Microsoft.Xna.Framework;
 
 namespace CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Serialization;
@@ -66,7 +67,7 @@ public static class GameStateSerializer
         if (system == null)
             throw new ArgumentNullException(nameof(system));
 
-        var document = XDocument.Parse(xmlData);
+        var document = SafeXml.Parse(xmlData);
         ValidateRootElement(document.Root);
 
         var entitiesElement = document.Root?.Element(EntitiesElement);
