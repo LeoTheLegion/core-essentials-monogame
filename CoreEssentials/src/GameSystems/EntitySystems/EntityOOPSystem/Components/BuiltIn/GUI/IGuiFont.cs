@@ -15,4 +15,11 @@ public interface IGuiFont
 
     /// <summary>Draws <paramref name="text"/> through <paramref name="target"/>.</summary>
     void Draw(IGuiDrawTarget target, string text, Vector2 position, Color color, float rotation, Vector2 scale);
+
+    /// <summary>
+    /// Draws <paramref name="text"/> through <paramref name="target"/> at the given UI scale
+    /// (window pixels per logical pixel). Default: ignores the UI scale and draws as usual.
+    /// </summary>
+    void Draw(IGuiDrawTarget target, string text, Vector2 position, Color color, float rotation, Vector2 scale, float uiScale)
+        => Draw(target, text, position, color, rotation, scale);
 }

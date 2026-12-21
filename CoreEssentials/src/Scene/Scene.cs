@@ -336,7 +336,8 @@ public abstract class Scene
     /// but never the HUD. No-op when the scene isn't loaded or has no entity system.
     /// </summary>
     /// <param name="spriteBatch">The SpriteBatch used to draw the GUI.</param>
-    public void DrawScreenSpaceGui(SpriteBatch spriteBatch)
+    /// <param name="transform">Optional transform mapping logical GUI coordinates to the backbuffer.</param>
+    public void DrawScreenSpaceGui(SpriteBatch spriteBatch, Matrix? transform = null)
     {
         if (!IsLoaded)
             return;
@@ -344,7 +345,7 @@ public abstract class Scene
         foreach (var system in _gameSystems.Values)
         {
             if (system is EntitySystem entitySystem)
-                entitySystem.DrawScreenSpaceGui(spriteBatch);
+                entitySystem.DrawScreenSpaceGui(spriteBatch, transform);
         }
     }
 

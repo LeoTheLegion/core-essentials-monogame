@@ -70,6 +70,9 @@
 #begin Fonts/ComicMono.ttf
 /copy:Fonts/ComicMono.ttf
 
+#begin Fonts/base.ttf
+/copy:Fonts/base.ttf
+
 #begin DiagnosticsFont.spritefont
 /importer:FontDescriptionImporter
 /processor:FontDescriptionProcessor
@@ -121,6 +124,9 @@
 
 #begin Config/PhysicsConfig.xml
 /copy:Config/PhysicsConfig.xml
+
+#begin Config/RenderConfig.xml
+/copy:Config/RenderConfig.xml
 
 #begin Scenes/PhysicsEntityScene.xml
 /copy:Scenes/PhysicsEntityScene.xml

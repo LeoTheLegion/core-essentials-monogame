@@ -1,4 +1,5 @@
-﻿using Microsoft.Xna.Framework;
+﻿using CoreEssentials.Rendering;
+using Microsoft.Xna.Framework;
 
 namespace CoreEssentials.Inputs
 {
@@ -43,6 +44,21 @@ namespace CoreEssentials.Inputs
             Touch.Update(gameTime);
             Keyboard.Update(gameTime); // This will now call Keyboard.Update()
             Mouse.Update(gameTime);
+        }
+
+        /// <summary>
+        /// Maps a window-pixel pointer position into logical (render-resolution) coordinates using
+        /// the game's current <see cref="MainGame.RenderResolution"/> and <see cref="MainGame.ScalingMode"/>.
+        /// Returns false when the point falls in a letterbox/pillarbox bar. Central place for
+        /// pointer mapping: GUI hit-testing and other logical-space consumers should use this
+        /// instead of raw <see cref="Mouse.Position"/> / touch positions.
+        /// </summary>
+        public static bool TryWindowToLogical(Vector2 windowPosition, MainGame game, out Vector2 logicalPosition)
+        {
+            var viewport = game.GraphicsDevice.Viewport;
+            return DisplayScaling.TryWindowToLogical(
+                windowPosition, game.RenderResolution.X, game.RenderResolution.Y,
+                viewport.Width, viewport.Height, game.ScalingMode, out logicalPosition);
         }
     }
 }

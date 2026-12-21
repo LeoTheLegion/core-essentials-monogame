@@ -61,7 +61,7 @@
 
                 <!-- Animated character (right): a plain game object carrying the walk animation + pause-scale components. -->
                 <EntityDefinition Type="CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.GameObjectEntity" Id="animatedCharacter">
-                    <Position X="960" Y="360" />
+                    <Position X="640" Y="240" />
                     <Tags>
                         <Tag Name="Character" />
                         <Tag Name="Animated" />
@@ -98,6 +98,7 @@
                             <Property Name="Text" Value="Press Q, W, E for sound effects | Z, X to change volume | M for SendMessage demo | + for physics scene | Or use the buttons on the left" />
                             <Property Name="Color" Value="White" />
                             <Property Name="Alignment" Value="Center" />
+                            <Property Name="IsScreenSpace" Value="true" />
                         </Component>
                     </Overrides>
                 </EntityDefinition>
@@ -110,6 +111,7 @@
                             <Property Name="Text" Value="Static Character (Left) | Animated Character (Right)" />
                             <Property Name="Color" Value="LightGreen" />
                             <Property Name="Alignment" Value="Center" />
+                            <Property Name="IsScreenSpace" Value="true" />
                         </Component>
                     </Overrides>
                 </EntityDefinition>

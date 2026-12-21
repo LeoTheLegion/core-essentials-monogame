@@ -62,17 +62,18 @@ public class CanvasComponent : EntityComponent
     /// </summary>
     public (float Width, float Height) GetCanvasSize()
     {
-        var viewport = Game?.GraphicsDevice?.Viewport;
+        // Logical render resolution, not the window size: GUI draws into the logical target.
+        var logical = Game?.RenderResolution;
         var width = Width;
         var height = Height;
 
-        if (IsScreenSpace && viewport != null)
-            return (viewport.Value.Width, viewport.Value.Height);
+        if (IsScreenSpace && logical != null)
+            return (logical.Value.X, logical.Value.Y);
 
-        if ((width <= 0 || height <= 0) && viewport != null)
+        if ((width <= 0 || height <= 0) && logical != null)
         {
-            if (width <= 0) width = viewport.Value.Width;
-            if (height <= 0) height = viewport.Value.Height;
+            if (width <= 0) width = logical.Value.X;
+            if (height <= 0) height = logical.Value.Y;
         }
 
         return (width, height);

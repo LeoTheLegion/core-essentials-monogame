@@ -269,32 +269,65 @@ public class EntitySystem : GameSystem, IUpdateGameSystem, IDrawGameSystem, IFix
     /// (vignettes, color grades) dim the world but never the HUD.
     /// </summary>
     /// <param name="spriteBatch">The SpriteBatch used to draw the GUI.</param>
-    public void DrawScreenSpaceGui(SpriteBatch spriteBatch)
-        => DrawScreenSpaceGui(new SpriteBatchDrawTarget(spriteBatch));
+    /// <param name="transform">Optional transform mapping logical GUI coordinates to the backbuffer.</param>
+    public void DrawScreenSpaceGui(SpriteBatch spriteBatch, Matrix? transform = null)
+        => DrawScreenSpaceGui(new SpriteBatchDrawTarget(spriteBatch), transform);
 
     /// <summary>
-    /// Device-free seam behind <see cref="DrawScreenSpaceGui(SpriteBatch)"/>: renders the
+    /// Device-free seam behind <see cref="DrawScreenSpaceGui(SpriteBatch, Matrix?)"/>: renders the
     /// screen-space GUI into the given target so tests can assert batching and which
     /// entities participate without a graphics device.
     /// </summary>
     /// <param name="target">The draw target to render the GUI into.</param>
-    internal void DrawScreenSpaceGui(IEntityDrawTarget target)
+    /// <param name="transform">Optional transform mapping logical GUI coordinates to the backbuffer.</param>
+    internal void DrawScreenSpaceGui(IEntityDrawTarget target, Matrix? transform = null)
     {
         var guiEntities = new List<Entity>();
         for (int i = 0; i < _entities.Count; i++)
         {
             var entity = _entities[i];
-            if (entity.GetActive() && IsScreenSpaceGuiEntity(entity))
+            if (entity.GetActive() && (IsScreenSpaceGuiEntity(entity) || IsScreenSpaceTextEntity(entity)))
                 guiEntities.Add(entity);
         }
 
         if (guiEntities.Count == 0)
             return;
 
-        target.Begin(null, null);
+        // UI scale = the transform's X scale (window pixels per logical pixel); used to
+        // rasterize FontStashSharp text at window resolution.
+        float uiScale = transform?.M11 ?? 1f;
+        foreach (var entity in guiEntities)
+            SetUiScale(entity, uiScale);
+
+        target.Begin(null, transform);
         foreach (var entity in guiEntities)
             target.DrawEntity(entity);
         target.End();
+    }
+
+    /// <summary>True when the entity carries a screen-space text component.</summary>
+    internal static bool IsScreenSpaceTextEntity(Entity entity)
+    {
+        foreach (var component in entity.Components)
+        {
+            if (component is Components.IScreenSpaceText { IsScreenSpace: true })
+                return true;
+        }
+
+        return false;
+    }
+
+    private static void SetUiScale(Entity entity, float uiScale)
+    {
+        foreach (var component in entity.Components)
+        {
+            switch (component)
+            {
+                case Components.BuiltIn.LabelComponent label: label.UiScale = uiScale; break;
+                case Components.BuiltIn.ButtonComponent button: button.UiScale = uiScale; break;
+                case Components.IScreenSpaceText screenSpaceText: screenSpaceText.UiScale = uiScale; break;
+            }
+        }
     }
 
     /// <summary>
@@ -348,7 +381,7 @@ public class EntitySystem : GameSystem, IUpdateGameSystem, IDrawGameSystem, IFix
 
             // Screen-space GUI entities draw in the identity-matrix pass (see
             // DrawScreenSpaceGui), never through the camera-transformed world passes.
-            if (IsScreenSpaceGuiEntity(entity))
+            if (IsScreenSpaceGuiEntity(entity) || IsScreenSpaceTextEntity(entity))
                 continue;
 
             var texture = entity.BatchTexture;

@@ -17,7 +17,10 @@
         #monogame-host {
             position: fixed;
             inset: 0;
+            display: grid;
+            place-items: center;
             overflow: hidden;
+            background: #000;
         }
 
         #monogame-host[data-canvas-resize-policy="Project"],
@@ -29,8 +32,12 @@
 
         #canvas {
             display: block;
-            width: 100%;
-            height: 100%;
+            /* Keep 16:9 letterboxed inside the host, matching the desktop window. */
+            aspect-ratio: 16 / 9;
+            width: min(100%, calc(100vh * 16 / 9));
+            height: min(100%, calc(100vw * 9 / 16));
+            max-width: 100%;
+            max-height: 100%;
             border: 0;
             background: #000;
             touch-action: none;

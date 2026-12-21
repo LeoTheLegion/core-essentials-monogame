@@ -37,6 +37,13 @@
             }
         },
         {
+            // Pre-launch for "Playground (Web)": publish + serve first, then open Edge for attach.
+            "label": "prepare-web",
+            "dependsOn": ["build-web", "launch-edge"],
+            "dependsOrder": "sequence",
+            "problemMatcher": []
+        },
+        {
             "label": "launch-edge",
             "type": "process",
             "command": "pwsh",

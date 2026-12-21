@@ -26,6 +26,7 @@
                                 <Property Name="Text" Value="Render Pipeline: per-sprite Effect + post passes" />
                                 <Property Name="Color" Value="White" />
                                 <Property Name="Alignment" Value="Center" />
+                                <Property Name="IsScreenSpace" Value="true" />
                             </Properties>
                         </Component>
                     </Components>
@@ -116,6 +117,7 @@
                                 <Property Name="Text" Value="no effect (default batch)" />
                                 <Property Name="Color" Value="LightGray" />
                                 <Property Name="Alignment" Value="Center" />
+                                <Property Name="IsScreenSpace" Value="true" />
                             </Properties>
                         </Component>
                     </Components>
@@ -129,6 +131,7 @@
                                 <Property Name="Text" Value="ShaderComponent (pulsing GlowStrength)" />
                                 <Property Name="Color" Value="Orange" />
                                 <Property Name="Alignment" Value="Center" />
+                                <Property Name="IsScreenSpace" Value="true" />
                             </Properties>
                         </Component>
                     </Components>
