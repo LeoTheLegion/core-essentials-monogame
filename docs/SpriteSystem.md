@@ -47,6 +47,27 @@ sprite.DrawFrame(spriteBatch, position, frameIndex: 3, color: Color.White,
                  rotation: 0f, effects: SpriteEffects.None, layerDepth: 0f);
 ```
 
+### Drawing with `SpriteDrawOptions`
+
+To draw a frame with a scale (or to pass all draw settings explicitly), use the `SpriteDrawOptions` overload of `DrawFrame`. `SpriteDrawOptions` is a parameter object bundling rotation, scale, effects, and layer depth; all members have defaults, and a `null` `Scale` means `Vector2.One`.
+
+| Member | Type | Default | Description |
+|--------|------|---------|-------------|
+| `Rotation` | `float` | `0f` | Rotation angle in radians. |
+| `Scale` | `Vector2?` | `null` (`Vector2.One`) | Scale to apply to the sprite. |
+| `Effects` | `SpriteEffects` | `SpriteEffects.None` | Flipping effects. |
+| `LayerDepth` | `float` | `0f` | Layer depth to draw at (0 to 1). |
+
+```csharp
+// Draw a specific frame with rotation, scale, effects, and layer depth
+sprite.DrawFrame(spriteBatch, position, frameIndex: 3, color: Color.White,
+                 new SpriteDrawOptions(rotation: 0.5f, scale: new Vector2(2f, 2f),
+                                       effects: SpriteEffects.FlipHorizontally, layerDepth: 0.5f));
+
+// Defaults only: no rotation, Vector2.One scale, no effects, layer depth 0
+sprite.DrawFrame(spriteBatch, position, frameIndex: 3, color: Color.White, new SpriteDrawOptions());
+```
+
 > **Note:** The old unconditional red debug outline (`Debug.Primitives.DrawRectangle(..., Color.Red)`) that was drawn around every sprite has been removed. Debug bounds are now the responsibility of the entity debug visualization system, not the sprite draw path.
 
 ## XML Schema
@@ -55,7 +76,7 @@ A `Sprite` is defined by a `SpriteData` XML document that supports **both** sour
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
-<SpriteData xmlns="http://schemas.coreessentials.monogame/2025/sprite">
+<SpriteData xmlns="https://schemas.coreessentials.monogame/2025/sprite">
   <SourceType>spritesheet</SourceType>
   <Source>character_sheet.xml</Source>
   <Size>
@@ -81,7 +102,7 @@ A static `texture2d` sprite:
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
-<SpriteData xmlns="http://schemas.coreessentials.monogame/2025/sprite">
+<SpriteData xmlns="https://schemas.coreessentials.monogame/2025/sprite">
   <SourceType>texture2d</SourceType>
   <Source>ball</Source>
   <Size>

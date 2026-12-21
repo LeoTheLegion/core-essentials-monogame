@@ -55,7 +55,7 @@ if ($LASTEXITCODE -ne 0) {
     Write-Error "Build failed; aborting screenshot run."
 }
 
-$exe = Join-Path $project "bin\Debug\net8.0-windows\CoreEssentials.Playground.Desktop.exe"
+$exe = Join-Path $project "bin\Debug\net10.0-windows\CoreEssentials.Playground.Desktop.exe"
 if (-not (Test-Path $exe)) {
     Write-Error "Desktop exe not found after build: $exe"
 }

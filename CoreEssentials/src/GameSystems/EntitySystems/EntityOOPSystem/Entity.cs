@@ -490,13 +490,13 @@ public abstract class Entity
     /// <see cref="Components.IDrawableComponent"/>, so entities can render purely from
     /// components (e.g. a <see cref="SpriteComponent"/>) without an override.
     /// </summary>
-    /// <param name="_spriteBatch">The SpriteBatch used for drawing.</param>
-    public virtual void Render(SpriteBatch _spriteBatch)
+    /// <param name="spriteBatch">The SpriteBatch used for drawing.</param>
+    public virtual void Render(SpriteBatch spriteBatch)
     {
         foreach (var component in _components.Values)
         {
             if (component is Components.IDrawableComponent drawable)
-                drawable.Draw(_spriteBatch);
+                drawable.Draw(spriteBatch);
         }
     }
 

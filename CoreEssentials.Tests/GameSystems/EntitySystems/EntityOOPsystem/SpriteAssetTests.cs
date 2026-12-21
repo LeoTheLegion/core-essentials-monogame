@@ -19,7 +19,7 @@ namespace CoreEssentials.Tests.GameSystems.EntitySystems.EntityOOPsystem
     {
         private class TestEntity : Entity
         {
-            public override void Render(Microsoft.Xna.Framework.Graphics.SpriteBatch _spriteBatch) { }
+            public override void Render(Microsoft.Xna.Framework.Graphics.SpriteBatch spriteBatch) { }
         }
 
         /// <summary>
@@ -32,7 +32,7 @@ namespace CoreEssentials.Tests.GameSystems.EntitySystems.EntityOOPsystem
             foreach (var name in assetNames)
                 WriteContent(name,
                     "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
-                    + "<SpriteData xmlns=\"http://schemas.coreessentials.monogame/2025/sprite\">\n"
+                    + "<SpriteData xmlns=\"https://schemas.coreessentials.monogame/2025/sprite\">\n"
                     + "  <SourceType>texture2d</SourceType>\n"
                     + "  <Source>Sprites/spriteasset_tex.xml</Source>\n"
                     + "  <Frame>0</Frame>\n"

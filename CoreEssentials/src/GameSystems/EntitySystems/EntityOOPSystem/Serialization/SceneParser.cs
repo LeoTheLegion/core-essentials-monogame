@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Xml.Linq;
 using CoreEssentials.Assets;
 using CoreEssentials.GameSystems;
+using CoreEssentials.Utils;
 using Microsoft.Xna.Framework;
 
 namespace CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Serialization;
@@ -44,7 +45,7 @@ public static class SceneParser
         XDocument doc;
         try
         {
-            doc = XDocument.Parse(xmlData);
+            doc = SafeXml.Parse(xmlData);
         }
         catch (System.Xml.XmlException ex)
         {

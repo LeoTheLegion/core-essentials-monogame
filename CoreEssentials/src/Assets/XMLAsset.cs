@@ -36,7 +36,10 @@ public class XMLAsset : Asset
         }
 
         var exePath = AppContext.BaseDirectory;
-        var filePath = System.IO.Path.Combine(exePath, "Content", _assetName);
+        var contentRoot = System.IO.Path.GetFullPath(System.IO.Path.Combine(exePath, "Content"));
+        var filePath = System.IO.Path.GetFullPath(System.IO.Path.Combine(contentRoot, _assetName));
+        if (!filePath.StartsWith(contentRoot + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException($"Asset name '{_assetName}' resolves outside the Content directory.", nameof(_assetName));
 
         _xmlContent = System.IO.File.ReadAllText(filePath);
     }

@@ -144,7 +144,7 @@ public class ButtonComponentTests
         var entity = new TestEntity { Position = new Vector2(10, 20) };
         var font = new FakeFont();
         // Uninitialized placeholder: recorded, never rendered in this test.
-        var texture = (Texture2D)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(Texture2D));
+        var texture = (Texture2D)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Texture2D));
         var component = entity.AddComponent(new RecordingButton
         {
             Font = font,

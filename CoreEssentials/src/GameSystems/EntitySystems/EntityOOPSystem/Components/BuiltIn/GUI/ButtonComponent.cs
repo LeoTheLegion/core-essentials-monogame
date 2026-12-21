@@ -309,7 +309,7 @@ public class ButtonComponent : EntityComponent, IDrawableComponent
 
     /// <summary>
     /// Gets the axis-aligned screen-space bounds of the button, used for hit-testing.
-    /// Mirrors the position/size computed by <see cref="Draw"/>.
+    /// Mirrors the position/size computed by the <c>Draw</c> methods.
     /// </summary>
     internal Rectangle GetScreenBounds()
     {

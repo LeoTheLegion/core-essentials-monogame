@@ -86,6 +86,7 @@ namespace YourGame
   - [Physics Transform Sync](./PhysicsTransformSync.md)
 - [Entity GUI](./EntityGUI.md)
 - [Web (WebGL2 / WASM)](./WebGL2.md)
+- [.NET 10 Port and CodeQL Hardening](./Net10AndCodeQL.md)
 - [Coroutines](./Coroutines.md)
 - [Input Handling](./InputHandling.md)
 - [Audio System](./AudioSystem.md)
@@ -97,8 +98,8 @@ namespace YourGame
 
 The Playground is split into a shared library plus two deployment heads:
 
-- **CoreEssentials.Playground** (`net8.0` library): demo components and the shared `Content/` sources (scenes, templates, sprites, audio, effects, fonts).
-- **CoreEssentials.Playground.Desktop** (`net8.0-windows` exe): WindowsDX head; run it with `dotnet run --project CoreEssentials.Playground.Desktop` (or `./scripts/run-all-scenes.ps1` to smoke-run every scene).
+- **CoreEssentials.Playground** (`net10.0` library): demo components and the shared `Content/` sources (scenes, templates, sprites, audio, effects, fonts).
+- **CoreEssentials.Playground.Desktop** (`net10.0-windows` exe): WindowsDX head; run it with `dotnet run --project CoreEssentials.Playground.Desktop` (or `./scripts/run-all-scenes.ps1` to smoke-run every scene).
 - **CoreEssentials.Playground.Web** (`net10.0` `browser-wasm` exe): WebGL2 head; publish with `./scripts/publish-web.ps1` and serve `wwwroot` (see [WebGL2.md](./WebGL2.md)).
 
 Scenes (startup scene is the first `<GameScenes>` entry in `scenes.xml`):

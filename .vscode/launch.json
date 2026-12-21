@@ -8,11 +8,23 @@
             "type": "coreclr",
             "request": "launch",
             "preLaunchTask": "build-desktop",
-            "program": "${workspaceFolder}/CoreEssentials.Playground.Desktop/bin/Debug/net8.0-windows/CoreEssentials.Playground.Desktop.dll",
+            "program": "${workspaceFolder}/CoreEssentials.Playground.Desktop/bin/Debug/net10.0-windows/CoreEssentials.Playground.Desktop.dll",
             "args": [],
-            "cwd": "${workspaceFolder}/CoreEssentials.Playground.Desktop/bin/Debug/net8.0-windows",
+            "cwd": "${workspaceFolder}/CoreEssentials.Playground.Desktop/bin/Debug/net10.0-windows",
             "console": "internalConsole",
             "stopAtEntry": false
+        },
+        {
+            // WebGL2 (browser-wasm) head. Publishes, serves wwwroot over HTTP,
+            // then opens the game in the browser via the JavaScript Debug
+            // Terminal. No coreclr debugger attach is possible for browser-wasm;
+            // use the browser's DevTools (and rebuild + refresh) to debug.
+            "name": "Playground (Web)",
+            "type": "chrome",
+            "request": "launch",
+            "preLaunchTask": "build-web",
+            "url": "http://localhost:8080/",
+            "webRoot": "${workspaceFolder}/CoreEssentials.Playground.Web/bin/Debug/net10.0/publish/wwwroot"
         },
         {
             "name": ".NET Core Attach",

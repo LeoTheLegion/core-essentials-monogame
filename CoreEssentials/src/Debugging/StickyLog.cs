@@ -14,7 +14,7 @@ namespace CoreEssentials.Debugging
     /// Built entirely from entity components — a root entity with a screen-space
     /// <see cref="CanvasComponent"/> and a <see cref="GridComponent"/>, plus one
     /// child entity per key/value label — so it draws through the same
-    /// <see cref="IDrawableComponent"/> path as the rest of the GUI. No scene
+    /// <see cref="CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components.IDrawableComponent"/> path as the rest of the GUI. No scene
     /// registration is required; <see cref="MainGame"/> pumps <see cref="Update"/>
     /// and <see cref="Draw"/> directly.
     /// </summary>

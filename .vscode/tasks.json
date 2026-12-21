@@ -12,6 +12,28 @@
             "problemMatcher": "$msCompile"
         },
         {
+            // Publishes the WebGL2 head and starts a static HTTP server for it.
+            // The "Playground (Web)" launch config runs this, then opens
+            // http://localhost:8080/ in the browser. Ctrl+C stops the server.
+            "label": "build-web",
+            "command": "pwsh",
+            "type": "process",
+            "args": [
+                "-NoProfile",
+                "-ExecutionPolicy", "Bypass",
+                "-File", "${workspaceFolder}/scripts/serve-web.ps1",
+                "-Configuration", "Debug",
+                "-Port", "8080"
+            ],
+            "isBackground": true,
+            "problemMatcher": [],
+            "background": {
+                "activeOnStart": true,
+                "beginsPattern": "^Serving .* on http://localhost:8080/",
+                "endsPattern": "^Serving .* on http://localhost:8080/"
+            }
+        },
+        {
             "label": "build",
             "command": "dotnet",
             "type": "process",

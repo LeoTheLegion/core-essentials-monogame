@@ -6,7 +6,7 @@
        CoreEssentials.Playground.Web (WebGL2); each head builds the shared
        Content for its own platform via its own .mgcb. -->
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <RootNamespace>CoreEssentials.Playground</RootNamespace>
     <ImplicitUsings>enable</ImplicitUsings>

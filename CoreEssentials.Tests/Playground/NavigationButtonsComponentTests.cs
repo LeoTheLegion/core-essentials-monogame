@@ -111,8 +111,8 @@ public class NavigationButtonsComponentTests
 
         // Runtime-created children must be registered, or Update/Render never reach them.
         Assert.Contains(host.Children[0], system.GetEntities());
-        Assert.True(system.GetEntities().Any(e => e.GetComponent<AnchorComponent>() != null));
-        Assert.True(system.GetEntities().Any(e => e.GetComponent<ButtonComponent>() != null));
+        Assert.Contains(system.GetEntities(), e => e.GetComponent<AnchorComponent>() != null);
+        Assert.Contains(system.GetEntities(), e => e.GetComponent<ButtonComponent>() != null);
     }
 
     [Fact]

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<SpriteData xmlns="http://schemas.coreessentials.monogame/2025/sprite">
+<SpriteData xmlns="https://schemas.coreessentials.monogame/2025/sprite">
   <SourceType>texture2d</SourceType>
   <Source>Sprites/ball</Source>
   <Size>

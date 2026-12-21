@@ -5,7 +5,7 @@ MonoGame's **WebGL2** platform — the SDL2 + Emscripten backend added in
 [MonoGame v3.8.7-preview.1](https://github.com/MonoGame/MonoGame/releases/tag/v3.8.7-preview.1)
 (PR [#9559](https://github.com/MonoGame/MonoGame/pull/9559)). The
 `CoreEssentials.Playground.Web` project is a thin head that reuses the shared
-`CoreEssentials` library (`net8.0`) and the shared `CoreEssentials.Playground`
+`CoreEssentials` library (`net10.0`) and the shared `CoreEssentials.Playground`
 library (demo components + `Content/`), booting the same data-driven scenes as
 the desktop head.
 
@@ -18,7 +18,7 @@ the desktop head.
 
 ## Prerequisites
 
-- **.NET 10 SDK** (the web template targets `net10.0`; the library itself stays `net8.0`).
+- **.NET 10 SDK** (all projects target `net10.0`; `global.json` pins the 10.0.100 band with `latestFeature` roll-forward).
 - **wasm-tools workload**: `dotnet workload install wasm-tools`
 - **CMake + Ninja** (native runtime build only).
 - **Git** with submodules.
@@ -76,8 +76,8 @@ The Playground is split into one shared library plus two deployment heads:
 
 | Project | Purpose |
 |---|---|
-| `CoreEssentials.Playground` (`net8.0` library) | Demo components (`Components/`), `SceneLaunchOptionsParser`, and the shared `Content/` sources (scenes, templates, sprites, audio, effects, fonts). No platform package. |
-| `CoreEssentials.Playground.Desktop` (`net8.0-windows` exe) | WindowsDX head: `Program.cs` (CLI `--scene`/`--run-for`/`--no-focus-pause`), manifest/icon, builds shared `Content` for Windows. |
+| `CoreEssentials.Playground` (`net10.0` library) | Demo components (`Components/`), `SceneLaunchOptionsParser`, and the shared `Content/` sources (scenes, templates, sprites, audio, effects, fonts). No platform package. |
+| `CoreEssentials.Playground.Desktop` (`net10.0-windows` exe) | WindowsDX head: `Program.cs` (CLI `--scene`/`--run-for`/`--no-focus-pause`), manifest/icon, builds shared `Content` for Windows. |
 | `CoreEssentials.Playground.Web` (`net10.0` `browser-wasm` exe) | WebGL2 head: `Program.cs` (`BrowserGame.RunAsync`), `WebGame`, `TrimInfo.xml`, host page; builds the same shared `Content` for WebGL2. |
 
 Web-specific files:
