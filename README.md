@@ -102,7 +102,7 @@ cd core-essentials-monogame
 
 # Build and run the playground
 dotnet build
-dotnet run --project CoreEssentials.Playground
+dotnet run --project CoreEssentials.Playground.Desktop
 ```
 
 ## Code Examples
