@@ -1,27 +1,31 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- Shared Playground library: demo components, scene-launch parsing, and the
+       shared Content sources (XML scenes, templates, sprites, audio, effects,
+       fonts). Platform-specific deployment heads live in
+       CoreEssentials.Playground.Desktop (WindowsDX) and
+       CoreEssentials.Playground.Web (WebGL2); each head builds the shared
+       Content for its own platform via its own .mgcb. -->
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
-    <RollForward>Major</RollForward>
-    <PublishReadyToRun>false</PublishReadyToRun>
-    <TieredCompilation>false</TieredCompilation>
-    <UseWindowsForms>true</UseWindowsForms>
-    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <RootNamespace>CoreEssentials.Playground</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
-  <PropertyGroup>
-    <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>Icon.ico</ApplicationIcon>
-  </PropertyGroup>
+
   <ItemGroup>
-    <PackageReference Include="MonoGame.Framework.WindowsDX" Version="3.8.2.1105" />
-    <PackageReference Include="MonoGame.Content.Builder.Task" Version="3.8.2.1105" />
-  </ItemGroup>
-  <ItemGroup>
+    <!-- DesktopGL is the platform-neutral reference for the XNA API surface; the
+         deployment heads (WindowsDX / WebGL2 Native) provide the real runtime. -->
+    <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.2.1105">
+      <PrivateAssets>All</PrivateAssets>
+    </PackageReference>
     <ProjectReference Include="..\CoreEssentials\CoreEssentials.csproj" />
   </ItemGroup>
-  <Target Name="RestoreDotnetTools" BeforeTargets="Restore">
-    <Message Text="Restoring dotnet tools" Importance="High" />
-    <Exec Command="dotnet tool restore" />
-  </Target>
+
+  <!-- Keep Content sources out of the library's own output: each deployment
+       head's content builder task consumes them (see CoreEssentials.Playground.Desktop
+       and CoreEssentials.Playground.Web). -->
+  <ItemGroup>
+    <Content Remove="Content\**" />
+    <None Remove="Content\**" />
+  </ItemGroup>
 </Project>

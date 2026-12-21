@@ -7,8 +7,6 @@ using CoreEssentials.Assets;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components.BuiltIn;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Serialization;
-using CoreEssentials.GUI;
-using CoreEssentials.GUI.Internal;
 using CoreEssentials.Scenes;
 using CoreEssentials.Tests.Coroutines;
 
@@ -22,15 +20,12 @@ namespace CoreEssentials.Tests.SceneManagement
     /// </summary>
     public class BootFromFilesTests : IDisposable
     {
-        private readonly Game _mockGame;
 
         public BootFromFilesTests()
         {
             // The loading/home scenes carry Canvas + Label components, which require the GUI engine
             // to be initialized (the real game does this at startup). Use a mock game with a known
             // screen rect, matching the other component tests.
-            _mockGame = new Game1();
-            GUIManager.Init(_mockGame, 1280, 720);
         }
 
         [Fact]
@@ -115,8 +110,6 @@ namespace CoreEssentials.Tests.SceneManagement
         public void Dispose()
         {
             if (_disposed) return;
-            _mockGame?.Dispose();
-            EngineResolver.GetEngine()?.Shutdown();
             _disposed = true;
             GC.SuppressFinalize(this);
         }

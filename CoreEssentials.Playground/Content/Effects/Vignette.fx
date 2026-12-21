@@ -7,8 +7,6 @@
 // corners, so AlphaBlend darkens the frame edges while leaving the center untouched.
 float4x4 Projection;
 
-sampler VignetteTex;
-
 struct VSInput
 {
     float3 Position : POSITION;
@@ -18,7 +16,7 @@ struct VSInput
 
 struct VSOutput
 {
-    float4 Position : POSITION;
+    float4 Position : SV_Position;
     float2 UV : TEXCOORD0;
 };
 
@@ -31,7 +29,7 @@ VSOutput MainVS(VSInput input)
     return output;
 }
 
-float4 MainPS(VSOutput input) : COLOR
+float4 MainPS(VSOutput input) : SV_Target0
 {
     // Distance from screen center in UV space (center is 0.5, 0.5). Normalize so the corner is ~1.
     float2 centered = input.UV - 0.5;
@@ -48,7 +46,12 @@ technique VignetteTechnique
 {
     pass VignettePass
     {
+#if defined(SM4)
         VertexShader = compile vs_4_0_level_9_1 MainVS();
         PixelShader = compile ps_4_0_level_9_1 MainPS();
+#else
+        VertexShader = compile vs_3_0 MainVS();
+        PixelShader = compile ps_3_0 MainPS();
+#endif
     }
 }

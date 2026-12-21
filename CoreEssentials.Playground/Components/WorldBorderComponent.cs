@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components;
 using CoreEssentials.GameSystems.Physics.Engines.Aether;
 using CoreEssentials.GameSystems.Physics.Types;
@@ -37,10 +38,27 @@ public class WorldBorderComponent : EntityComponent
     /// </summary>
     public string BorderCategoryMask { get; set; } = "Player|Vip";
 
+    /// <summary>The static bodies created by <see cref="CreateWorldBorder"/>, destroyed on detach.</summary>
+    private readonly List<IPhysicsBody> _borderBodies = new();
+
     /// <inheritdoc />
     public override void OnAttach()
     {
         CreateWorldBorder();
+    }
+
+    /// <inheritdoc />
+    public override void OnDetach()
+    {
+        // Destroy the static border bodies so they don't leak into the engine's
+        // world/pool when the scene unloads.
+        var physicsEngine = EntitySystem?.GetGameSystem<PhysicsEngine>();
+        if (physicsEngine != null)
+        {
+            foreach (var body in _borderBodies)
+                physicsEngine.Destroy(body);
+        }
+        _borderBodies.Clear();
     }
 
     private void CreateWorldBorder()
@@ -68,17 +86,21 @@ public class WorldBorderComponent : EntityComponent
         // Create the left border
         var left = physicsEngine.CreateStatic(new Vector2(Owner.Position.X, Owner.Position.Y + Size.Y / 2));
         Configure(left.CreateRectangleCollider(new Vector2(1, Size.Y), Vector2.Zero));
+        _borderBodies.Add(left);
 
         // Create the right border
         var right = physicsEngine.CreateStatic(new Vector2(Owner.Position.X + Size.X, Owner.Position.Y + Size.Y / 2));
         Configure(right.CreateRectangleCollider(new Vector2(1, Size.Y), Vector2.Zero));
+        _borderBodies.Add(right);
 
         // Create the top border
         var top = physicsEngine.CreateStatic(new Vector2(Owner.Position.X + Size.X / 2, Owner.Position.Y));
         Configure(top.CreateRectangleCollider(new Vector2(Size.X, 1), Vector2.Zero));
+        _borderBodies.Add(top);
 
         // Create the bottom border
         var bottom = physicsEngine.CreateStatic(new Vector2(Owner.Position.X + Size.X / 2, Owner.Position.Y + Size.Y));
         Configure(bottom.CreateRectangleCollider(new Vector2(Size.X, 1), Vector2.Zero));
+        _borderBodies.Add(bottom);
     }
 }

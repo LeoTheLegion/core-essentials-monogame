@@ -5,8 +5,6 @@ using System.Xml.Linq;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Serialization;
-using CoreEssentials.GUI;
-using CoreEssentials.GUI.Internal;
 using Microsoft.Xna.Framework;
 using Xunit;
 
@@ -21,15 +19,10 @@ namespace CoreEssentials.Tests.GameSystems.EntitySystems.EntityOOPsystem.Seriali
 public class CommandBindingTests : IDisposable
 {
     private readonly EntitySystem _system = new();
-    private readonly Game _mockGame;
     private bool _disposed;
 
     public CommandBindingTests()
     {
-        // The component-factory regression tests construct real Canvas components, which
-        // create Myra widgets — the GUI engine must be up.
-        _mockGame = new Game1();
-        GUIManager.Init(_mockGame, 800, 600);
     }
 
     // ──────────────────────────── Command form (SendMessage style) ────────────────────────────
@@ -441,8 +434,6 @@ public class CommandBindingTests : IDisposable
         if (disposing)
         {
             _system.Dispose();
-            EngineResolver.GetEngine().Shutdown();
-            _mockGame.Dispose();
         }
         _disposed = true;
     }

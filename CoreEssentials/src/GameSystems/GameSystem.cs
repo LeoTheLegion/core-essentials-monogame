@@ -20,7 +20,7 @@ namespace CoreEssentials.GameSystems
         /// <remarks>
         /// Returns <see langword="null"/> if no scene has been assigned to this system yet.
         /// </remarks>
-        public MainGame? Game => _scene?.SceneManager?.Game;
+        public MainGame? Game => _scene?.SceneManagerOrNull?.Game;
 
         /// <summary>        /// Gets the Scene this system belongs to, or null if no scene has been assigned yet.
         /// Gives system and component code access to sibling systems and the SceneManager

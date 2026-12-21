@@ -17,7 +17,7 @@ CoreEssentials-MonoGame is a comprehensive framework built on top of MonoGame th
 - **Input Handling**: Simplified input detection and event handling
 - **Audio Management**: Play, pause, and manage sound effects and music
 - **Debugging Tools**: In-game console, logging, and physics visualization
-- **GUI System**: User interface components built with Myra
+- **GUI System**: Entity-focused GUI components (labels, buttons, panels, grids) drawn with MonoGame `SpriteFont` — no widget engine
 - **Declarative XML Scenes**: Entities, components, references and event-to-command wiring defined entirely in XML, with custom components discovered by name — no registration code required
 - **XML Documentation**: IntelliSense support for easier API usage
 
@@ -84,8 +84,8 @@ namespace YourGame
 - [Physics System](./PhysicsSystem.md)
   - [Collision Groups & Filtering](./CollisionGroups.md)
   - [Physics Transform Sync](./PhysicsTransformSync.md)
-- [GUI System](./GUISystem.md)
-  - [GUI Entity Components](./GUIComponents.md)
+- [Entity GUI](./EntityGUI.md)
+- [Web (WebGL2 / WASM)](./WebGL2.md)
 - [Coroutines](./Coroutines.md)
 - [Input Handling](./InputHandling.md)
 - [Audio System](./AudioSystem.md)
@@ -95,13 +95,18 @@ namespace YourGame
 
 ## Playground Examples
 
-The framework includes a Playground project with practical demonstrations:
+The Playground is split into a shared library plus two deployment heads:
 
-- **HomeScene.xml** (default launch scene): Data-driven scene loaded via `SceneManager.LoadScene("HomeScene.xml")` after a data-driven loading screen (`loading.xml`) — demonstrates the Scene-as-Data format end to end
-- **CharacterScene**: Demonstrates sprite animation, character movement, and audio management
-- **PhysicsEntityScene**: Shows physics interactions with multiple entities and collision detection
+- **CoreEssentials.Playground** (`net8.0` library): demo components and the shared `Content/` sources (scenes, templates, sprites, audio, effects, fonts).
+- **CoreEssentials.Playground.Desktop** (`net8.0-windows` exe): WindowsDX head; run it with `dotnet run --project CoreEssentials.Playground.Desktop` (or `./scripts/run-all-scenes.ps1` to smoke-run every scene).
+- **CoreEssentials.Playground.Web** (`net10.0` `browser-wasm` exe): WebGL2 head; publish with `./scripts/publish-web.ps1` and serve `wwwroot` (see [WebGL2.md](./WebGL2.md)).
 
-To run these examples, build and run the CoreEssentials.Playground project.
+Scenes (startup scene is the first `<GameScenes>` entry in `scenes.xml`):
+
+- **RenderPipelineDemoScene**: per-sprite `Glow`/`GlowHalo` effects + vignette post pass
+- **GuiAnchorDemo**: anchored labels/buttons with `SpriteFont` text
+- **CharacterScene**: sprite animation, character movement, and audio management
+- **PhysicsEntityScene**: physics interactions with multiple entities and collision detection
 
 ## License
 

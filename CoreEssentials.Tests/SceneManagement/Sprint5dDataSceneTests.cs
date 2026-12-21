@@ -8,8 +8,6 @@ using CoreEssentials.Assets;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components.BuiltIn;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Serialization;
-using CoreEssentials.GUI;
-using CoreEssentials.GUI.Internal;
 using CoreEssentials.Playground;
 using CoreEssentials.Playground.Components;
 using CoreEssentials.Scenes;
@@ -31,13 +29,10 @@ namespace CoreEssentials.Tests.SceneManagement
     /// </summary>
     public class Sprint5dDataSceneTests : IDisposable
     {
-        private readonly Game _mockGame;
 
         public Sprint5dDataSceneTests()
         {
             // Buttons/labels/canvases create GUI widgets on attach — the GUI engine must be up.
-            _mockGame = new Game1();
-            GUIManager.Init(_mockGame, 1280, 720);
         }
 
         // ═══════════════════════ CharacterScene ═══════════════════════
@@ -117,10 +112,10 @@ namespace CoreEssentials.Tests.SceneManagement
             Assert.Equal("true", musicSource.Properties["Loop"]);
             Assert.Equal("Music", musicSource.Properties["Channel"]);
 
-            // Debug toggle starts enabled with its font.
+            // Debug toggle starts disabled (F3 toggles it) so the demo renders clean.
             var debug = FindById(sys.Entities, "debugToggle");
             var debugComp = debug!.DeclaredComponents.First(c => c.Type.Contains("DebugToggleComponent"));
-            Assert.Equal("true", debugComp.Properties["StartEnabled"]);
+            Assert.Equal("false", debugComp.Properties["StartEnabled"]);
             Assert.Equal("Fonts/base", debugComp.Properties["DebugFontAsset"]);
 
             // Key-driven audio: three sound keys + two volume keys.
@@ -386,6 +381,8 @@ namespace CoreEssentials.Tests.SceneManagement
                 Assert.Equal(0.6f, orbit.Speed);
 
                 // All six labels attached (three HUD + info + two on the panel) across two canvases.
+                // (The navigation buttons live on the persistent shell from the startup scene,
+                // not on this scene, so they add no canvas here.)
                 var overlay = entitySystem.FindById("debugOverlay")!.GetComponent<LabelAlignmentDebugOverlayComponent>();
                 Assert.Equal(6, overlay!.DiscoverLabels(entitySystem).Count);
                 Assert.Equal(2, overlay.DiscoverCanvases(entitySystem).Count);
@@ -416,8 +413,6 @@ namespace CoreEssentials.Tests.SceneManagement
             if (_disposed) return;
             if (disposing)
             {
-                _mockGame?.Dispose();
-                EngineResolver.GetEngine()?.Shutdown();
             }
             _disposed = true;
         }

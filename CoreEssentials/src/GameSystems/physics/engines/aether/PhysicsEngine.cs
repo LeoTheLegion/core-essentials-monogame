@@ -415,6 +415,16 @@ public class PhysicsEngine : GameSystem, IFixedUpdateGameSystem, IPhysicsWorld
         var aetherBody = pb?._body;
         if (aetherBody == null) return;
 
+        // Teardown safety: Scene.Unload disposes game systems in registration order,
+        // so this engine may already be disposed (world cleared) when a lingering
+        // component's OnDetach reaches us. Removing fixtures from a cleared world
+        // throws a NullReferenceException inside Aether, so bail out instead.
+        if (_disposed || !_physicsBodies.ContainsKey(aetherBody))
+        {
+            pb._body = null;
+            return;
+        }
+
         // Remove all fixtures.
         foreach (var fixture in aetherBody.FixtureList.ToArray())
             aetherBody.Remove(fixture);

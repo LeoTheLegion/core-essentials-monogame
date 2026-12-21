@@ -11,7 +11,6 @@ using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components.BuiltIn;
 using CoreEssentials.GameSystems.Physics.Types;
-using CoreEssentials.GUI.Types;
 using CoreEssentials.Inputs;
 using CoreEssentials.Playground;
 using CoreEssentials.Playground.Components;
@@ -504,33 +503,6 @@ public class PlaygroundBehaviorComponentTests
 
     // ── Batch C recording helpers ────────────────────────────────────────────────
 
-    private class FakeButton : IButton
-    {
-        public bool AutoWidth { get; set; }
-        public bool AutoHeight { get; set; }
-        public float Width { get; set; }
-        public float Height { get; set; }
-        public bool Visible { get; set; } = true;
-        public bool Enabled { get; set; } = true;
-        public bool IsMouseInside => false;
-        public bool IsKeyboardFocused => false;
-        public Vector2 Position { get; set; }
-        public Thickness Margin { get; set; }
-        public HorizontalAlignment HorizontalAlignment { get; set; }
-        public VerticalAlignment VerticalAlignment { get; set; }
-        public Vector2 Scale { get; set; } = Vector2.One;
-        public Vector2 TransformOrigin { get; set; }
-        public float Opacity { get; set; } = 1f;
-        public string? Text { get; set; }
-        public object? Font { get; set; }
-        public Color? BackgroundTint { get; set; }
-        public Texture2D? BackgroundSprite { get; set; }
-        public Color BackgroundSpriteTint { get; set; } = Color.White;
-        public event Action<IButton>? Clicked;
-
-        public void RaiseClick() => Clicked?.Invoke(this);
-    }
-
     private class RecordingSpawn : PhysicsSpawnComponent
     {
         public int InstantiateCalls;
@@ -551,19 +523,30 @@ public class PlaygroundBehaviorComponentTests
         protected override void CreateWorldBorderEntity(Vector2 position, Vector2 size) => WorldBorderCreated = true;
     }
 
+    private class RecordingButton : ButtonComponent
+    {
+        public RecordingButton(string label) : base(label) { }
+        public void RaiseClick() => RaiseClicked();
+    }
+
     private class RecordingSaveLoad : SaveLoadButtonsComponent
     {
-        public FakeButton? SaveBtn;
-        public FakeButton? LoadBtn;
-        public List<IWidget> Added = new();
-        public List<IWidget> Removed = new();
+        public RecordingButton? SaveBtn;
+        public RecordingButton? LoadBtn;
         public int Saves;
         public int Loads;
 
-        protected override IButton? CreateSaveButton() { SaveBtn = new FakeButton { Text = SaveButtonLabel }; return SaveBtn; }
-        protected override IButton? CreateLoadButton() { LoadBtn = new FakeButton { Text = LoadButtonLabel }; return LoadBtn; }
-        protected override void AddWidget(IWidget widget) => Added.Add(widget);
-        protected override void RemoveWidget(IWidget widget) => Removed.Add(widget);
+        protected override ButtonComponent? CreateButton(string label)
+        {
+            var button = new RecordingButton(label);
+            if (label == SaveButtonLabel)
+                SaveBtn = button;
+            else
+                LoadBtn = button;
+
+            return button;
+        }
+
         protected override void Save() => Saves++;
         protected override void Load() => Loads++;
     }
@@ -697,7 +680,7 @@ public class PlaygroundBehaviorComponentTests
     // ── SaveLoadButtonsComponent (T8) ────────────────────────────────────────────
 
     [Fact]
-    public void SaveLoad_CreatesAndAddsBothButtons_OnAttach()
+    public void SaveLoad_CreatesChildButtonHosts_OnAttach()
     {
         var entity = new TestEntity();
         var comp = entity.AddComponent(new RecordingSaveLoad());
@@ -705,13 +688,21 @@ public class PlaygroundBehaviorComponentTests
         {
             Assert.NotNull(comp.SaveBtn);
             Assert.NotNull(comp.LoadBtn);
-            // Both buttons are added to the GUI root.
-            Assert.Equal(2, comp.Added.Count);
-            Assert.Contains(comp.SaveBtn, comp.Added);
-            Assert.Contains(comp.LoadBtn, comp.Added);
+            Assert.Equal(SaveButtonLabelText, comp.SaveBtn.Text);
+            Assert.Equal(LoadButtonLabelText, comp.LoadBtn.Text);
+            // Both buttons are child entities of the owning entity.
+            Assert.Equal(2, entity.Children.Count);
+            Assert.Contains(entity.Children, c => c.GetComponent<ButtonComponent>() == comp.SaveBtn);
+            Assert.Contains(entity.Children, c => c.GetComponent<ButtonComponent>() == comp.LoadBtn);
+            // Hosts sit at the configured positions.
+            Assert.Equal(new Vector2(20, 20), entity.Children[0].Position);
+            Assert.Equal(new Vector2(20, 80), entity.Children[1].Position);
         }
         finally { entity.RemoveComponent<RecordingSaveLoad>(); }
     }
+
+    private const string SaveButtonLabelText = "Save Physics Scene";
+    private const string LoadButtonLabelText = "Load Physics Scene";
 
     [Fact]
     public void SaveLoad_SaveButtonClick_SavesState()
@@ -742,16 +733,15 @@ public class PlaygroundBehaviorComponentTests
     }
 
     [Fact]
-    public void SaveLoad_RemovesBothButtons_OnDetach()
+    public void SaveLoad_RemovesChildHosts_OnDetach()
     {
         var entity = new TestEntity();
         var comp = entity.AddComponent(new RecordingSaveLoad());
+        Assert.Equal(2, entity.Children.Count);
 
-        // Detach removes both widgets from the GUI root.
+        // Detach removes both child hosts from the owning entity.
         entity.RemoveComponent<RecordingSaveLoad>();
-        Assert.Equal(2, comp.Removed.Count);
-        Assert.Contains(comp.SaveBtn, comp.Removed);
-        Assert.Contains(comp.LoadBtn, comp.Removed);
+        Assert.Empty(entity.Children);
     }
 
     // ── PhysicsDebugOverlayComponent (T9) ────────────────────────────────────────

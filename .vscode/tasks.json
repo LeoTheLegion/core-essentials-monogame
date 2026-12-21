@@ -2,12 +2,22 @@
     "version": "2.0.0",
     "tasks": [
         {
+            "label": "build-desktop",
+            "command": "dotnet",
+            "type": "process",
+            "args": [
+                "build",
+                "${workspaceFolder}/CoreEssentials.Playground.Desktop/CoreEssentials.Playground.Desktop.csproj"
+            ],
+            "problemMatcher": "$msCompile"
+        },
+        {
             "label": "build",
             "command": "dotnet",
             "type": "process",
             "args": [
                 "build",
-                "${workspaceFolder}/CoreEssentials.Playground/CoreEssentials.Playground.csproj"
+                "${workspaceFolder}/core-essentials-monogame.sln"
             ],
             "problemMatcher": "$msCompile"
         },

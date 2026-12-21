@@ -1,50 +1,28 @@
-using System;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components.BuiltIn;
-using CoreEssentials.GUI;
-using CoreEssentials.GUI.Internal;
-using CoreEssentials.GUI.Types;
 using Microsoft.Xna.Framework;
 using Xunit;
 
 namespace CoreEssentials.Tests.GameSystems.EntitySystems.EntityOOPsystem;
 
-public class LabelComponentTests : IDisposable
+public class LabelComponentTests
 {
-    private readonly Game _mockGame = null!;
-    private bool _disposed;
-
-    public LabelComponentTests()
-    {
-        // Create a real Game instance and initialize the GUI engine (MyraEnvironment setup).
-        _mockGame = new Game1();
-        GUIManager.Init(_mockGame, 800, 600);
-    }
-
-    public void Dispose()
-    {
-        Dispose(true);
-        GC.SuppressFinalize(this);
-    }
-
-    protected virtual void Dispose(bool disposing)
-    {
-        if (_disposed) return;
-        if (disposing)
-        {
-            _mockGame?.Dispose();
-
-            // Shutdown the engine to clean up internal state.
-            var engine = EngineResolver.GetEngine();
-            engine.Shutdown();
-        }
-        _disposed = true;
-    }
-
-    private class TestEntity : Entity
+    private sealed class TestEntity : Entity
     {
         public override void Update(GameTime gameTime) { }
         public override void Render(Microsoft.Xna.Framework.Graphics.SpriteBatch spriteBatch) { }
+    }
+
+    private sealed class RecordingLabel : LabelComponent
+    {
+        public FakeFont? Font;
+        public string? LastAsset;
+
+        protected override IGuiFont? ResolveFont(string assetName)
+        {
+            LastAsset = assetName;
+            return Font ?? new FakeFont();
+        }
     }
 
     // ===== Construction =====
@@ -56,9 +34,9 @@ public class LabelComponentTests : IDisposable
 
         Assert.Equal("", component.Text);
         Assert.Equal(Color.White, component.TextColor);
-        Assert.Equal(Vector2.One, component.Scale);
         Assert.True(component.Visible);
         Assert.Equal(1.0f, component.Opacity);
+        Assert.Equal("Fonts/base", component.FontAsset);
     }
 
     [Fact]
@@ -69,395 +47,223 @@ public class LabelComponentTests : IDisposable
         Assert.Equal("Hello", component.Text);
     }
 
-    // ===== Attach behavior =====
+    // ===== Font resolution =====
 
     [Fact]
-    public void OnAttach_AddsLabelToOwnCanvas()
+    public void OnAttach_ResolvesFontAsset()
     {
         var entity = new TestEntity();
-        var canvas = entity.AddComponent(new CanvasComponent());
-        entity.AddComponent(new LabelComponent("Score: 0"));
+        var component = entity.AddComponent(new RecordingLabel { FontAsset = "Fonts/base" });
 
-        Assert.Single(canvas.Canvas.Children);
-        var label = Assert.IsAssignableFrom<ILabel>(canvas.Canvas.Children[0]);
-        Assert.Equal("Score: 0", label.Text);
+        Assert.Equal("Fonts/base", component.LastAsset);
     }
 
     [Fact]
-    public void OnAttach_AddsLabelToAncestorCanvas()
-    {
-        var root = new TestEntity();
-        var child = new TestEntity();
-        root.AddChild(child);
-        var canvas = root.AddComponent(new CanvasComponent());
-
-        child.AddComponent(new LabelComponent("Child label"));
-
-        Assert.Single(canvas.Canvas.Children);
-        var label = Assert.IsAssignableFrom<ILabel>(canvas.Canvas.Children[0]);
-        Assert.Equal("Child label", label.Text);
-    }
-
-    [Fact]
-    public void OnAttach_ApppliesTextColorToWidget()
+    public void OnAttach_DefaultFontAsset_ResolvesBaseFont()
     {
         var entity = new TestEntity();
-        var canvas = entity.AddComponent(new CanvasComponent());
-        entity.AddComponent(new LabelComponent("T") { TextColor = Color.Red });
+        var component = entity.AddComponent(new RecordingLabel());
 
-        var label = Assert.IsAssignableFrom<ILabel>(canvas.Canvas.Children[0]);
-        Assert.Equal(Color.Red, label.TextColor);
+        Assert.Equal("Fonts/base", component.LastAsset);
     }
 
     [Fact]
-    public void OnAttach_ApppliesScaleOpacityAndVisibleToWidget()
+    public void OnAttach_EmptyFontAsset_DoesNotResolve()
     {
         var entity = new TestEntity();
-        var canvas = entity.AddComponent(new CanvasComponent());
-        entity.AddComponent(new LabelComponent("T")
-        {
-            Scale = new Vector2(2, 2),
-            Opacity = 0.5f,
-            Visible = false
-        });
-
-        var label = Assert.IsAssignableFrom<ILabel>(canvas.Canvas.Children[0]);
-        Assert.Equal(new Vector2(2, 2), label.Scale);
-        Assert.Equal(0.5f, label.Opacity);
-        Assert.False(label.Visible);
-    }
-
-    [Fact]
-    public void OnAttach_PinsTransformOriginToTopLeft()
-    {
-        var entity = new TestEntity();
-        var canvas = entity.AddComponent(new CanvasComponent());
-        entity.AddComponent(new LabelComponent("T") { Scale = new Vector2(2, 2) });
-
-        var label = Assert.IsAssignableFrom<ILabel>(canvas.Canvas.Children[0]);
-
-        // The alignment math assumes top-left scaling; Myra's default origin is center,
-        // so the component must pin it before applying scale.
-        Assert.Equal(Vector2.Zero, label.TransformOrigin);
-    }
-
-    [Fact]
-    public void OnAttach_PinsTransformOriginToTopLeft_EvenAtDefaultScale()
-    {
-        var entity = new TestEntity();
-        var canvas = entity.AddComponent(new CanvasComponent());
-        entity.AddComponent(new LabelComponent("T"));
-
-        var label = Assert.IsAssignableFrom<ILabel>(canvas.Canvas.Children[0]);
-
-        Assert.Equal(Vector2.Zero, label.TransformOrigin);
-    }
-
-    [Fact]
-    public void OnAttach_Throws_WhenNoCanvasInHierarchy()
-    {
-        var entity = new TestEntity();
-
-        var ex = Assert.Throws<InvalidOperationException>(
-            () => entity.AddComponent(new LabelComponent("Orphan")));
-
-        Assert.Contains("CanvasComponent", ex.Message);
-    }
-
-    // ===== Per-frame position sync =====
-
-    [Fact]
-    public void Update_KeepsLabelAtEntityPosition_RelativeToCanvas()
-    {
-        var root = new TestEntity();
-        root.Position = new Vector2(100, 50);
-        root.AddComponent(new CanvasComponent());
-
-        var child = new TestEntity();
-        root.AddChild(child);
-        child.LocalPosition = new Vector2(20, 10); // world position (120, 60)
-        var label = child.AddComponent(new LabelComponent("T"));
-
-        label.Update(new GameTime());
-
-        var widget = Assert.IsAssignableFrom<ILabel>(root.GetComponent<CanvasComponent>()!.Canvas.Children[0]);
-        Assert.Equal(new Vector2(20, 10), widget.Position);
-    }
-
-    [Fact]
-    public void Update_FollowsEntityMovement()
-    {
-        var root = new TestEntity();
-        var canvas = root.AddComponent(new CanvasComponent());
-
-        var child = new TestEntity();
-        root.AddChild(child);
-        var label = child.AddComponent(new LabelComponent("T"));
-
-        child.LocalPosition = Vector2.Zero;
-        label.Update(new GameTime());
-        Assert.Equal(Vector2.Zero, GetWidget(canvas).Position);
-
-        // Move the child entity; the widget should follow.
-        child.LocalPosition = new Vector2(30, -15);
-        label.Update(new GameTime());
-        Assert.Equal(new Vector2(30, -15), GetWidget(canvas).Position);
-    }
-
-    // ===== Detach behavior =====
-
-    [Fact]
-    public void OnDetach_RemovesLabelFromCanvas()
-    {
-        var entity = new TestEntity();
-        var canvas = entity.AddComponent(new CanvasComponent());
-        entity.AddComponent(new LabelComponent("T"));
-        Assert.NotEmpty(canvas.Canvas.Children);
-
-        entity.RemoveComponent<LabelComponent>();
-
-        Assert.Empty(canvas.Canvas.Children);
-    }
-
-    // ===== Live property updates after attach (#68) =====
-
-    [Fact]
-    public void SetText_AfterAttach_UpdatesWidget()
-    {
-        var entity = new TestEntity();
-        var canvas = entity.AddComponent(new CanvasComponent());
-        var label = entity.AddComponent(new LabelComponent("Score: 0"));
-
-        label.Text = "Score: 42";
-
-        var widget = Assert.IsAssignableFrom<ILabel>(canvas.Canvas.Children[0]);
-        Assert.Equal("Score: 42", widget.Text);
-    }
-
-    [Fact]
-    public void SetTextColor_AfterAttach_UpdatesWidget()
-    {
-        var entity = new TestEntity();
-        var canvas = entity.AddComponent(new CanvasComponent());
-        var label = entity.AddComponent(new LabelComponent("T"));
-
-        label.TextColor = Color.LimeGreen;
-
-        var widget = Assert.IsAssignableFrom<ILabel>(canvas.Canvas.Children[0]);
-        Assert.Equal(Color.LimeGreen, widget.TextColor);
-    }
-
-    [Fact]
-    public void SetScaleOpacityAndVisible_AfterAttach_UpdateWidget()
-    {
-        var entity = new TestEntity();
-        var canvas = entity.AddComponent(new CanvasComponent());
-        var label = entity.AddComponent(new LabelComponent("T"));
-
-        label.Scale = new Vector2(2, 1);
-        label.Opacity = 0.25f;
-        label.Visible = false;
-
-        var widget = Assert.IsAssignableFrom<ILabel>(canvas.Canvas.Children[0]);
-        Assert.Equal(new Vector2(2, 1), widget.Scale);
-        Assert.Equal(0.25f, widget.Opacity);
-        Assert.False(widget.Visible);
-    }
-
-    [Fact]
-    public void SetProperties_BeforeAttach_AppliedOnAttach()
-    {
-        var entity = new TestEntity();
-        var canvas = entity.AddComponent(new CanvasComponent());
-        var label = new LabelComponent("T")
-        {
-            TextColor = Color.Red,
-            Scale = new Vector2(3, 3),
-            Opacity = 0.5f,
-            Visible = false
-        };
-        entity.AddComponent(label);
-
-        var widget = Assert.IsAssignableFrom<ILabel>(canvas.Canvas.Children[0]);
-        Assert.Equal(Color.Red, widget.TextColor);
-        Assert.Equal(new Vector2(3, 3), widget.Scale);
-        Assert.Equal(0.5f, widget.Opacity);
-        Assert.False(widget.Visible);
-    }
-
-    [Fact]
-    public void Reattach_AfterDetach_ReappliesCurrentPropertyValues()
-    {
-        var entity = new TestEntity();
-        var canvas = entity.AddComponent(new CanvasComponent());
-        var label = entity.AddComponent(new LabelComponent("T"));
-        label.TextColor = Color.Blue;
-
-        entity.RemoveComponent<LabelComponent>();
-        Assert.Empty(canvas.Canvas.Children);
-
-        // Re-attach the same component instance: widget must reflect values set while detached too.
-        entity.AddComponent(label);
-
-        var widget = Assert.IsAssignableFrom<ILabel>(canvas.Canvas.Children[0]);
-        Assert.Equal(Color.Blue, widget.TextColor);
-    }
-
-    // ===== Alignment (container semantics: the canvas positions the label) =====
-
-    [Fact]
-    public void Constructor_Default_AlignmentIsLeftTop()
-    {
-        var component = new LabelComponent();
-
-        Assert.Equal(HorizontalAlignment.Left, component.HorizontalAlignment);
-        Assert.Equal(VerticalAlignment.Top, component.VerticalAlignment);
-    }
-
-    [Fact]
-    public void Update_HorizontalCenter_CentersInCanvas()
-    {
-        var entity = new TestEntity();
-        var canvas = entity.AddComponent(new CanvasComponent());
-        var label = entity.AddComponent(new LabelComponent("T"));
-        label.HorizontalAlignment = HorizontalAlignment.Center;
-
-        label.Update(new GameTime());
-
-        var widget = GetWidget(canvas);
-        // The screen-space canvas reports the GUI viewport (800x600 from Init). Myra stores
-        // Left/Top as int, so the result is truncated on assignment.
-        Assert.Equal((float)MathF.Truncate(canvas.Canvas.Width * 0.5f - widget.Width * 0.5f), widget.Position.X);
-        Assert.Equal(0f, widget.Position.Y);
-    }
-
-    [Fact]
-    public void Update_VerticalCenter_CentersInCanvas()
-    {
-        var entity = new TestEntity();
-        var canvas = entity.AddComponent(new CanvasComponent());
-        var label = entity.AddComponent(new LabelComponent("T"));
-        label.VerticalAlignment = VerticalAlignment.Center;
-
-        label.Update(new GameTime());
-
-        var widget = GetWidget(canvas);
-        Assert.Equal(0f, widget.Position.X);
-        Assert.Equal((float)MathF.Truncate(canvas.Canvas.Height * 0.5f - widget.Height * 0.5f), widget.Position.Y);
-    }
-
-    [Fact]
-    public void Update_RightBottom_EdgesOnCanvasEdges()
-    {
-        var entity = new TestEntity();
-        var canvas = entity.AddComponent(new CanvasComponent());
-        var label = entity.AddComponent(new LabelComponent("T"));
-        label.HorizontalAlignment = HorizontalAlignment.Right;
-        label.VerticalAlignment = VerticalAlignment.Bottom;
-
-        label.Update(new GameTime());
-
-        var widget = GetWidget(canvas);
-        Assert.Equal((float)MathF.Truncate(canvas.Canvas.Width - widget.Width), widget.Position.X);
-        Assert.Equal((float)MathF.Truncate(canvas.Canvas.Height - widget.Height), widget.Position.Y);
-    }
-
-    [Fact]
-    public void Update_Centering_IsScaleAware()
-    {
-        var entity = new TestEntity();
-        var canvas = entity.AddComponent(new CanvasComponent());
-        var label = entity.AddComponent(new LabelComponent("T"));
-        label.Scale = new Vector2(2, 4);
-        label.HorizontalAlignment = HorizontalAlignment.Center;
-        label.VerticalAlignment = VerticalAlignment.Center;
-
-        label.Update(new GameTime());
-
-        var widget = GetWidget(canvas);
-        Assert.Equal((float)MathF.Truncate(canvas.Canvas.Width * 0.5f - widget.Width * 2f * 0.5f), widget.Position.X);
-        Assert.Equal((float)MathF.Truncate(canvas.Canvas.Height * 0.5f - widget.Height * 4f * 0.5f), widget.Position.Y);
-    }
-
-    [Fact]
-    public void Update_DefaultAlignment_TopsLeftCornerOfCanvas()
-    {
-        var entity = new TestEntity();
-        var canvas = entity.AddComponent(new CanvasComponent());
-        var label = entity.AddComponent(new LabelComponent("T"));
-
-        label.Update(new GameTime());
-
-        Assert.Equal(Vector2.Zero, GetWidget(canvas).Position);
-    }
-
-    [Fact]
-    public void Update_EntityOffsetActsAsMarginFromAlignedReference()
-    {
-        var root = new TestEntity();
-        root.Position = new Vector2(100, 50);
-        var canvas = root.AddComponent(new CanvasComponent());
-
-        var child = new TestEntity();
-        root.AddChild(child);
-        child.LocalPosition = new Vector2(40, 20); // margin (40, 20) relative to the canvas entity
-        var label = child.AddComponent(new LabelComponent("T"));
-        label.HorizontalAlignment = HorizontalAlignment.Right;
-
-        label.Update(new GameTime());
-
-        var widget = GetWidget(canvas);
-        Assert.Equal((float)MathF.Truncate(40f + canvas.Canvas.Width - widget.Width), widget.Position.X);
-        Assert.Equal(20f, widget.Position.Y);
-    }
-
-    // ===== Font (TTF asset name via resolve seam) =====
-
-    private class RecordingLabelFont : LabelComponent
-    {
-        public string? LastAsset;
-        public int LastSize;
-        // Returns null so no real SpriteFontBase (and graphics device) is needed; the test asserts
-        // on the recorded resolution arguments rather than the widget's font.
-        protected override object? ResolveFont(string assetName, int size)
-        {
-            LastAsset = assetName;
-            LastSize = size;
-            return null;
-        }
-    }
-
-    [Fact]
-    public void FontAsset_OnAttach_ResolvesWithConfiguredNameAndSize()
-    {
-        var entity = new TestEntity();
-        var canvas = entity.AddComponent(new CanvasComponent());
-        var component = entity.AddComponent(new RecordingLabelFont
-        {
-            FontAsset = "Fonts/display.ttf",
-            FontSize = 28
-        });
-
-        Assert.Equal("Fonts/display.ttf", component.LastAsset);
-        Assert.Equal(28, component.LastSize);
-    }
-
-    [Fact]
-    public void FontAsset_Empty_DoesNotResolve()
-    {
-        var entity = new TestEntity();
-        var canvas = entity.AddComponent(new CanvasComponent());
-        var component = entity.AddComponent(new RecordingLabelFont());
+        var component = entity.AddComponent(new RecordingLabel { FontAsset = "" });
 
         Assert.Null(component.LastAsset);
+        Assert.Equal(Vector2.Zero, component.MeasuredSize);
     }
 
     [Fact]
-    public void FontSize_Default_Is20()
+    public void MeasuredSize_UsesFontMeasurement()
     {
-        var component = new LabelComponent();
-        Assert.Equal(20, component.FontSize);
+        var entity = new TestEntity();
+        var component = entity.AddComponent(new RecordingLabel { FontAsset = "Fonts/base" });
+        component.Text = "Hello"; // 5 chars * 10px
+
+        Assert.Equal(new Vector2(50, 20), component.MeasuredSize);
     }
 
-    private static IWidget GetWidget(CanvasComponent canvas) => canvas.Canvas.Children[0];
+    // ===== Drawing =====
+
+    [Fact]
+    public void Draw_NoCanvas_DrawsAtEntityPosition()
+    {
+        var entity = new TestEntity { Position = new Vector2(100, 50) };
+        var font = new FakeFont();
+        var component = entity.AddComponent(new RecordingLabel { Font = font, FontAsset = "Fonts/base" });
+        component.Text = "Hi";
+
+        component.Draw(new RecordingDrawTarget());
+
+        var draw = Assert.Single(font.Draws);
+        Assert.Equal("Hi", draw.Text);
+        Assert.Equal(new Vector2(100, 50), draw.Position);
+        Assert.Equal(Color.White, draw.Color);
+    }
+
+    [Fact]
+    public void Draw_AppliesOpacityAndScaleAndRotation()
+    {
+        var entity = new TestEntity { Position = new Vector2(10, 10), Rotation = 0.5f, Scale = new Vector2(2, 3) };
+        var font = new FakeFont();
+        var component = entity.AddComponent(new RecordingLabel
+        {
+            Font = font,
+            FontAsset = "Fonts/base",
+            TextColor = Color.Red,
+            Opacity = 0.5f,
+        });
+        component.Text = "Hi";
+
+        component.Draw(new RecordingDrawTarget());
+
+        var draw = Assert.Single(font.Draws);
+        Assert.Equal(Color.Red * 0.5f, draw.Color);
+        Assert.Equal(0.5f, draw.Rotation);
+        Assert.Equal(new Vector2(2, 3), draw.Scale);
+    }
+
+    [Fact]
+    public void Draw_Invisible_DrawsNothing()
+    {
+        var entity = new TestEntity();
+        var font = new FakeFont();
+        var component = entity.AddComponent(new RecordingLabel { Font = font, FontAsset = "Fonts/base", Visible = false });
+        component.Text = "Hi";
+
+        component.Draw(new RecordingDrawTarget());
+
+        Assert.Empty(font.Draws);
+    }
+
+    [Fact]
+    public void Draw_NoFont_DrawsNothing()
+    {
+        var entity = new TestEntity();
+        var component = entity.AddComponent(new RecordingLabel()); // no FontAsset
+        component.Text = "Hi";
+
+        // Must not throw; nothing is drawn (no font resolved).
+        component.Draw(new RecordingDrawTarget());
+    }
+
+    [Fact]
+    public void Draw_EmptyText_DrawsNothing()
+    {
+        var entity = new TestEntity();
+        var font = new FakeFont();
+        var component = entity.AddComponent(new RecordingLabel { Font = font, FontAsset = "Fonts/base" });
+
+        component.Draw(new RecordingDrawTarget());
+
+        Assert.Empty(font.Draws);
+    }
+
+    // ===== Alignment (canvas ancestor) =====
+
+    [Fact]
+    public void ResolveDrawPosition_DefaultAlignment_IsCanvasTopLeft()
+    {
+        var root = new TestEntity();
+        root.AddComponent(new CanvasComponent());
+        var component = root.AddComponent(new RecordingLabel { FontAsset = "Fonts/base" });
+        component.Text = "Hi";
+
+        // No explicit canvas size and no Game (no viewport fallback): rect is (0, 0).
+        Assert.Equal(Vector2.Zero, component.ResolveDrawPosition(component.MeasuredSize));
+    }
+
+    [Fact]
+    public void ResolveDrawPosition_Center_UsesCanvasSize()
+    {
+        var root = new TestEntity();
+        var canvas = root.AddComponent(new CanvasComponent());
+        canvas.Width = 800;
+        canvas.Height = 600;
+        var component = root.AddComponent(new RecordingLabel { FontAsset = "Fonts/base" });
+        component.Text = "Hi"; // measured (20, 20)
+        component.HorizontalAlignment = HorizontalAlignment.Center;
+        component.VerticalAlignment = VerticalAlignment.Center;
+
+        Assert.Equal(new Vector2(390, 290), component.ResolveDrawPosition(component.MeasuredSize));
+    }
+
+    [Fact]
+    public void ResolveDrawPosition_Center_IsScaleAware()
+    {
+        var root = new TestEntity();
+        var canvas = root.AddComponent(new CanvasComponent());
+        canvas.Width = 800;
+        canvas.Height = 600;
+        root.Scale = new Vector2(2, 4);
+        var component = root.AddComponent(new RecordingLabel { FontAsset = "Fonts/base" });
+        component.Text = "Hi"; // measured (20, 20) -> rendered (40, 80)
+        component.HorizontalAlignment = HorizontalAlignment.Center;
+        component.VerticalAlignment = VerticalAlignment.Center;
+
+        Assert.Equal(new Vector2(380, 260), component.ResolveDrawPosition(component.MeasuredSize));
+    }
+
+    [Fact]
+    public void ResolveDrawPosition_RightBottom_EdgesOnCanvasEdges()
+    {
+        var root = new TestEntity();
+        var canvas = root.AddComponent(new CanvasComponent());
+        canvas.Width = 800;
+        canvas.Height = 600;
+        var component = root.AddComponent(new RecordingLabel { FontAsset = "Fonts/base" });
+        component.Text = "Hi"; // measured (20, 20)
+        component.HorizontalAlignment = HorizontalAlignment.Right;
+        component.VerticalAlignment = VerticalAlignment.Bottom;
+
+        Assert.Equal(new Vector2(780, 580), component.ResolveDrawPosition(component.MeasuredSize));
+    }
+
+    [Fact]
+    public void ResolveDrawPosition_NoCanvas_ReturnsEntityPosition()
+    {
+        var entity = new TestEntity { Position = new Vector2(30, 40) };
+        var component = entity.AddComponent(new RecordingLabel { FontAsset = "Fonts/base" });
+        component.Text = "Hi";
+
+        Assert.Equal(new Vector2(30, 40), component.ResolveDrawPosition(component.MeasuredSize));
+    }
+
+    [Fact]
+    public void ResolveDrawPosition_WorldSpaceCanvas_ReBasesOnCanvasOwner()
+    {
+        var panel = new TestEntity { Position = new Vector2(600, 400) };
+        var canvas = panel.AddComponent(new CanvasComponent(isScreenSpace: false));
+        canvas.Width = 280;
+        canvas.Height = 150;
+        var child = new TestEntity();
+        panel.AddChild(child);
+        child.LocalPosition = new Vector2(0, 8);
+        var component = child.AddComponent(new RecordingLabel { FontAsset = "Fonts/base" });
+        component.Text = "Hi"; // measured (20, 20)
+        component.HorizontalAlignment = HorizontalAlignment.Center;
+
+        // Canvas-relative (130, 8) re-based on the panel's world position.
+        Assert.Equal(new Vector2(730, 408), component.ResolveDrawPosition(component.MeasuredSize));
+    }
+
+    [Fact]
+    public void ResolveDrawPosition_WithAnchorComponent_ReturnsEntityPositionAsIs()
+    {
+        var root = new TestEntity();
+        root.AddComponent(new CanvasComponent { Width = 800, Height = 600 });
+        var child = new TestEntity();
+        root.AddChild(child);
+        child.LocalPosition = new Vector2(390, 30); // anchor already placed the top-left
+        child.AddComponent(new AnchorComponent());
+        var component = child.AddComponent(new RecordingLabel { FontAsset = "Fonts/base" });
+        component.Text = "Hi";
+
+        // The anchor owns positioning; the draw must not re-apply the alignment offset.
+        Assert.Equal(new Vector2(390, 30), component.ResolveDrawPosition(component.MeasuredSize));
+    }
 }

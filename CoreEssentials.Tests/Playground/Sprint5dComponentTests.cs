@@ -7,9 +7,6 @@ using Xunit;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components.BuiltIn;
-using CoreEssentials.GUI;
-using CoreEssentials.GUI.Internal;
-using CoreEssentials.GUI.Types;
 using CoreEssentials.Playground;
 using CoreEssentials.Playground.Components;
 
@@ -226,13 +223,10 @@ public class Sprint5dPureComponentTests
 /// </summary>
 public class Sprint5dOverlayComponentTests : IDisposable
 {
-    private readonly Game _mockGame;
     private bool _disposed;
 
     public Sprint5dOverlayComponentTests()
     {
-        _mockGame = new Game1();
-        GUIManager.Init(_mockGame, 800, 600);
     }
 
     public void Dispose() => Dispose(true);
@@ -242,8 +236,6 @@ public class Sprint5dOverlayComponentTests : IDisposable
         if (_disposed) return;
         if (disposing)
         {
-            _mockGame?.Dispose();
-            EngineResolver.GetEngine()?.Shutdown();
         }
         _disposed = true;
     }
@@ -306,8 +298,8 @@ public class Sprint5dOverlayComponentTests : IDisposable
         var label = labelHost.AddComponent(new LabelComponent("x"));
 
         Func<Vector2, Vector2> identity = p => p;
-        float canvasW = canvas.Canvas.Width;   // 100
-        float canvasH = canvas.Canvas.Height;  // 50
+        float canvasW = canvas.Width;   // 100
+        float canvasH = canvas.Height;  // 50
         float sizeW = label.Width * label.Scale.X;
         float sizeH = label.Height * label.Scale.Y;
 

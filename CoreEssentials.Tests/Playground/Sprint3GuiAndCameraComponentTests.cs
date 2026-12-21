@@ -10,8 +10,6 @@ using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components.BuiltIn;
 using CoreEssentials.Audio;
-using CoreEssentials.GUI;
-using CoreEssentials.GUI.Types;
 using CoreEssentials.Playground.Components;
 
 namespace CoreEssentials.Tests.Playground;
@@ -23,40 +21,10 @@ namespace CoreEssentials.Tests.Playground;
 /// routes through the built-in AudioListenerComponent) and CameraFollowComponent (follow lerp + toggle), plus the follow-gating in
 /// CameraInputComponent and the rewired CameraFollowToggleComponent. External side effects are
 /// captured through the components' virtual seams; button clicks are raised via the component's
-/// Clicked event field, so no live Myra input pipeline is required.
+/// Clicked event field, so no live input pipeline is required.
 /// </summary>
-public class Sprint3GuiAndCameraComponentTests : IDisposable
+public class Sprint3GuiAndCameraComponentTests
 {
-    private readonly Game _mockGame = null!;
-    private bool _disposed;
-
-    public Sprint3GuiAndCameraComponentTests()
-    {
-        // ButtonComponent.OnAttach builds a real widget via WidgetFactory, which needs the GUI
-        // engine (MyraEnvironment) initialized — same fixture as ButtonComponentTests.
-        _mockGame = new Game1();
-        GUIManager.Init(_mockGame, 800, 600);
-    }
-
-    public void Dispose()
-    {
-        Dispose(true);
-        GC.SuppressFinalize(this);
-    }
-
-    protected virtual void Dispose(bool disposing)
-    {
-        if (_disposed) return;
-        if (disposing)
-        {
-            _mockGame?.Dispose();
-
-            var engine = CoreEssentials.GUI.Internal.EngineResolver.GetEngine();
-            engine.Shutdown();
-        }
-        _disposed = true;
-    }
-
     private class TestEntity : Entity
     {
         public override void Update(GameTime gameTime) { }
@@ -90,7 +58,7 @@ public class Sprint3GuiAndCameraComponentTests : IDisposable
 
     /// <summary>
     /// Raises the component's own Clicked event via its backing field, simulating a user click
-    /// without driving Myra's input pipeline (a plain C# event compiles to a private instance
+        /// without driving the mouse pipeline (a plain C# event compiles to a private instance
     /// field of delegate type, so it is located by type rather than by name).
     /// </summary>
     private static bool TryRaiseClicked(ButtonComponent component)

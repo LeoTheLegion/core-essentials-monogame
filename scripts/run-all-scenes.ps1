@@ -25,7 +25,7 @@ $ErrorActionPreference = "Stop"
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $contentDir = Join-Path $repoRoot "CoreEssentials.Playground/Content"
-$project = Join-Path $repoRoot "CoreEssentials.Playground"
+$project = Join-Path $repoRoot "CoreEssentials.Playground.Desktop"
 $manifestPath = Join-Path $contentDir "scenes.xml"
 
 if (-not (Test-Path $contentDir)) {
@@ -71,7 +71,7 @@ if ($unregistered.Count -gt 0) {
     Write-Warning ("Scene files on disk are not registered in scenes.xml (skipped): {0}" -f ($unregistered -join ', '))
 }
 
-Write-Host "Building playground..." -ForegroundColor Cyan
+Write-Host "Building playground (desktop head)..." -ForegroundColor Cyan
 dotnet build $project --nologo -v q
 if ($LASTEXITCODE -ne 0) {
     Write-Error "Build failed; aborting smoke-run."

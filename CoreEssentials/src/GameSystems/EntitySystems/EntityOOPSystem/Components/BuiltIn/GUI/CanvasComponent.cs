@@ -1,115 +1,81 @@
-using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem;
-using CoreEssentials.GUI;
-using CoreEssentials.GUI.Types;
 using Microsoft.Xna.Framework;
 
 namespace CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components.BuiltIn;
 
 /// <summary>
-/// Component that attaches a single <see cref="Canvas"/> to an entity, making it the owner and
-/// source of truth for UI rendering in that part of the entity hierarchy. This mirrors Unity's
-/// Canvas: you put one on an entity to declare "this subtree renders UI", and widget components
-/// (<c>LabelComponent</c>, <c>ButtonComponent</c>) attach their widgets into it rather than
-/// owning a canvas themselves.
+/// Marks an entity as the root of a UI subtree — the owning entity *is* the canvas.
+/// GUI components (<see cref="LabelComponent"/>, <see cref="ButtonComponent"/>) find
+/// the nearest canvas by walking up their parent chain and align against its rect.
+/// Screen-space canvases draw in the identity-matrix pass after world entities;
+/// world-space canvases draw through the normal camera-transformed passes.
 /// </summary>
 /// <remarks>
-/// The component drives the canvas lifecycle end to end:
-/// <list type="bullet">
-/// <item><c>OnAttach</c> — nothing required; the canvas is created eagerly in the constructor.</item>
-/// <item><see cref="Update"/> — syncs the canvas position from <see cref="EntityComponent.Owner"/> and pumps the canvas.</item>
-/// <item><see cref="OnDetach"/> — calls <see cref="Canvas.CleanUp"/>, releasing all child widgets.</item>
-/// </list>
-/// Because <c>Entity</c> destroys its children recursively, a single root <see cref="CanvasComponent"/>
-/// is enough to cover an entire HUD subtree.
+/// Because <c>Entity</c> destroys its children recursively, a single root
+/// <see cref="CanvasComponent"/> covers an entire HUD subtree. Position, rotation
+/// and scale come from the owning entity's transform, so a canvas moves and
+/// scales exactly like any other entity.
 /// </remarks>
 public class CanvasComponent : EntityComponent
 {
-    private readonly Canvas _canvas;
+    /// <summary>
+    /// Gets or sets whether the canvas renders in screen space (true) or world
+    /// space (false). Setting it at runtime flips the space on the next draw;
+    /// XML scene files can declare world-space canvases via a <c>Property</c>
+    /// element.
+    /// </summary>
+    public bool IsScreenSpace { get; set; } = true;
 
     /// <summary>
-    /// Gets the canvas owned by this component. This is the single source of truth for UI in the
-    /// entity subtree rooted at the owning entity.
+    /// Gets or sets the canvas width. For world-space canvases this is the size of
+    /// the anchored rectangle in world units (see <c>AnchorComponent</c>). Ignored
+    /// for screen-space canvases, whose rect is the game viewport.
     /// </summary>
-    public Canvas Canvas => _canvas;
+    public float Width { get; set; }
 
     /// <summary>
-    /// Gets or sets a value indicating whether the canvas renders in screen space (true) or
-    /// world space (false). Setting it at runtime flips the space on the next update; XML scene
-    /// files can use this to declare world-space canvases via a <c>Property</c> element.
+    /// Gets or sets the canvas height. For world-space canvases this is the size of
+    /// the anchored rectangle in world units (see <c>AnchorComponent</c>). Ignored
+    /// for screen-space canvases, whose rect is the game viewport.
     /// </summary>
-    public bool IsScreenSpace
+    public float Height { get; set; }
+
+    /// <summary>Initializes a new instance of the <see cref="CanvasComponent"/> class with a screen-space canvas. Required so prefab/scene instantiation — which creates components via a parameterless constructor — can build this component.</summary>
+    public CanvasComponent()
     {
-        get => _canvas.IsScreenSpace;
-        set => _canvas.IsScreenSpace = value;
     }
 
-    /// <summary>
-    /// Gets or sets the canvas width. For world-space canvases this is the size of the anchored
-    /// rectangle in world units (see <c>AnchorComponent</c>).
-    /// </summary>
-    public float Width
-    {
-        get => _canvas.Width;
-        set => _canvas.Width = value;
-    }
-
-    /// <summary>
-    /// Gets or sets the canvas height. For world-space canvases this is the size of the anchored
-    /// rectangle in world units (see <c>AnchorComponent</c>).
-    /// </summary>
-    public float Height
-    {
-        get => _canvas.Height;
-        set => _canvas.Height = value;
-    }
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="CanvasComponent"/> class with a screen-space canvas.
-    /// Required so prefab/scene instantiation — which creates components via a parameterless constructor —
-    /// can build this component. (An optional-parameter-only constructor does not count as parameterless.)
-    /// </summary>
-    public CanvasComponent() : this(true) { }
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="CanvasComponent"/> class.
-    /// </summary>
+    /// <summary>Initializes a new instance of the <see cref="CanvasComponent"/> class.</summary>
     /// <param name="isScreenSpace">If true the canvas renders in screen space; if false it renders
     /// in world space and follows the owning entity's position relative to the main camera.</param>
     public CanvasComponent(bool isScreenSpace)
     {
-        _canvas = new Canvas(isScreenSpace);
+        IsScreenSpace = isScreenSpace;
     }
 
     /// <summary>
-    /// Adds a widget directly to this component's canvas. Convenience for games that want to add
-    /// arbitrary widgets (panels, grids, custom controls) without going through a dedicated component.
+    /// Gets the effective canvas rectangle size used to align child GUI components.
+    /// A screen-space canvas reports the game viewport (its rect is the screen),
+    /// falling back to an explicit <see cref="Width"/>/<see cref="Height"/> when no
+    /// game is attached (e.g. device-free tests). A world-space canvas reports its
+    /// explicit <see cref="Width"/>/<see cref="Height"/>, falling back to the
+    /// viewport when unset.
     /// </summary>
-    /// <param name="widget">The widget to add.</param>
-    public void AddWidget(IWidget widget) => _canvas.AddWidget(widget);
-
-    /// <summary>
-    /// Removes a widget from this component's canvas.
-    /// </summary>
-    /// <param name="widget">The widget to remove.</param>
-    public void RemoveWidget(IWidget widget) => _canvas.RemoveWidget(widget);
-
-    /// <inheritdoc />
-    public override void Update(GameTime gameTime)
+    public (float Width, float Height) GetCanvasSize()
     {
-        if (Owner == null)
-            return;
+        var viewport = Game?.GraphicsDevice?.Viewport;
+        var width = Width;
+        var height = Height;
 
-        // Keep the canvas anchored to its owning entity, then pump it so input/animation stays current.
-        _canvas.SetPosition(Owner.Position);
-        _canvas.Update(gameTime);
-    }
+        if (IsScreenSpace && viewport != null)
+            return (viewport.Value.Width, viewport.Value.Height);
 
-    /// <inheritdoc />
-    public override void OnDetach()
-    {
-        // Release the canvas and everything inside it. Children are destroyed recursively by Entity,
-        // so a single root CanvasComponent is enough to cover the whole subtree.
-        _canvas.CleanUp();
+        if ((width <= 0 || height <= 0) && viewport != null)
+        {
+            if (width <= 0) width = viewport.Value.Width;
+            if (height <= 0) height = viewport.Value.Height;
+        }
+
+        return (width, height);
     }
 
     /// <summary>
@@ -134,7 +100,7 @@ public class CanvasComponent : EntityComponent
 
     /// <summary>
     /// Finds the nearest <see cref="CanvasComponent"/> for the given entity, throwing a descriptive
-    /// exception when none is found. This is the version widget components use, so a missing canvas
+    /// exception when none is found. This is the version GUI components use, so a missing canvas
     /// surfaces as a clear error instead of silently doing nothing.
     /// </summary>
     /// <param name="entity">The entity to resolve a canvas for.</param>
@@ -147,7 +113,7 @@ public class CanvasComponent : EntityComponent
         if (canvas == null)
             throw new InvalidOperationException(
                 $"No CanvasComponent found for the given entity or any of its ancestors. " +
-                "Add a CanvasComponent to this entity or one of its parents before attaching GUI widget components.");
+                "Add a CanvasComponent to this entity or one of its parents before attaching GUI components.");
 
         return canvas;
     }

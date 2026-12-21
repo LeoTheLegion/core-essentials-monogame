@@ -31,7 +31,7 @@
 /processorParam:TextureFormat=Color
 /build:Sprites/ButtonPlate.png
 
-#begin Sprites/Ball.png
+#begin Sprites/ball.png
 /importer:TextureImporter
 /processor:TextureProcessor
 /processorParam:ColorKeyColor=255,0,255,255
@@ -41,7 +41,7 @@
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:MakeSquare=False
 /processorParam:TextureFormat=Color
-/build:Sprites/Ball.png
+/build:Sprites/ball.png
 
 #begin Templates/BallTemplate.xml
 /copy:Templates/BallTemplate.xml
@@ -52,6 +52,20 @@
 /processorParam:PremultiplyAlpha=True
 /processorParam:TextureFormat=Compressed
 /build:Fonts/base.spritefont
+
+#begin Fonts/ComicMono.spritefont
+/importer:FontDescriptionImporter
+/processor:FontDescriptionProcessor
+/processorParam:PremultiplyAlpha=True
+/processorParam:TextureFormat=Compressed
+/build:Fonts/ComicMono.spritefont
+
+#begin Fonts/ComicMonoSmall.spritefont
+/importer:FontDescriptionImporter
+/processor:FontDescriptionProcessor
+/processorParam:PremultiplyAlpha=True
+/processorParam:TextureFormat=Compressed
+/build:Fonts/ComicMonoSmall.spritefont
 
 #begin Fonts/ComicMono.ttf
 /copy:Fonts/ComicMono.ttf

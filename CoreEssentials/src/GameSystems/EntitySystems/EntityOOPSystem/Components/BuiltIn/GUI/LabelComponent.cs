@@ -1,248 +1,234 @@
-using CoreEssentials.GUI.Factory;
-using CoreEssentials.GUI.Fonts;
-using CoreEssentials.GUI.Types;
+using System;
+using System.Linq;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using CoreEssentials.Assets;
 
 namespace CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components.BuiltIn;
 
 /// <summary>
-/// Component that renders a text label as part of a parent <see cref="CanvasComponent"/>.
-/// The owning entity (or one of its ancestors) must have a <see cref="CanvasComponent"/> —
-/// this component never owns a canvas itself. The label widget is created via <see cref="WidgetFactory"/>
-/// and added to the nearest canvas when the component attaches.
+/// Renders a text label as part of an entity's own draw pass. The owning entity's
+/// transform (position, scale, rotation) places the text; when the entity sits under
+/// a <see cref="CanvasComponent"/>, <see cref="HorizontalAlignment"/> and
+/// <see cref="VerticalAlignment"/> align the text within the canvas rect, with the
+/// entity's position relative to the canvas entity acting as a margin offset.
 /// </summary>
 /// <remarks>
-/// Per frame, the label is positioned inside its canvas by <see cref="HorizontalAlignment"/>
-/// and <see cref="VerticalAlignment"/>: e.g. <c>Center</c> puts the label's horizontal middle on
-/// the canvas's horizontal middle. The entity's position relative to the canvas entity acts as a
-/// margin offset from that aligned reference point, so a host with no position is positioned by
-/// alignment alone, and moving the entity moves the label.
+/// Text is drawn with a MonoGame <see cref="SpriteFont"/> resolved from the
+/// <see cref="FontAsset"/> asset name (e.g. <c>Fonts/base</c>) through the
+/// <see cref="AssetManager"/> on attach — the same pattern as
+/// <see cref="SpriteComponent"/> — so a missing font logs and draws nothing.
+/// Font size is baked into the <c>.spritefont</c> asset; there is no runtime size.
 /// </remarks>
-public class LabelComponent : EntityComponent
+public class LabelComponent : EntityComponent, IDrawableComponent
 {
-    private ILabel? _label;
-    private CanvasComponent? _canvasComponent;
-
-    private string _text = "";
-    private Color _textColor = Color.White;
-    private Vector2 _scale = Vector2.One;
-    private bool _visible = true;
-    private float _opacity = 1.0f;
-    private string? _fontAsset;
-    private int _fontSize = 20;
+    private IGuiFont? _font;
 
     /// <summary>
-    /// Gets or sets the display text of the label. Live pass-through: setting it before attaching
-    /// is applied on attach; setting it after attaching immediately updates the rendered widget.
+    /// Gets or sets the display text. Live pass-through: safe to set before or after attach.
     /// </summary>
-    public string Text
-    {
-        get => _text;
-        set { _text = value; if (_label != null) _label.Text = value; }
-    }
+    public string Text { get; set; } = "";
 
     /// <summary>
-    /// Gets or sets the color of the label's text. Live pass-through: setting it after attaching
-    /// immediately updates the rendered widget.
+    /// Gets the label's scale — the owning entity's scale. Scale lives on the entity's
+    /// transform now (not on the component); this is a read-only view of it.
     /// </summary>
-    public Color TextColor
-    {
-        get => _textColor;
-        set { _textColor = value; if (_label != null) _label.TextColor = value; }
-    }
+    public Vector2 Scale => Owner?.Scale ?? Vector2.One;
 
     /// <summary>
-    /// Gets or sets the scale of the label widget. Live pass-through: setting it after attaching
-    /// immediately updates the rendered widget.
+    /// Gets the rendered width of the label in pixels: measured text size times the
+    /// entity's X scale. Returns 0 when no font is loaded.
     /// </summary>
-    public Vector2 Scale
-    {
-        get => _scale;
-        set { _scale = value; if (_label != null) _label.Scale = value; }
-    }
+    public float Width => MeasuredSize.X * Scale.X;
 
     /// <summary>
-    /// Gets or sets whether the label is visible. Live pass-through: setting it after attaching
-    /// immediately updates the rendered widget.
+    /// Gets the rendered height of the label in pixels: measured text size times the
+    /// entity's Y scale. Returns 0 when no font is loaded.
     /// </summary>
-    public bool Visible
-    {
-        get => _visible;
-        set { _visible = value; if (_label != null) _label.Visible = value; }
-    }
+    public float Height => MeasuredSize.Y * Scale.Y;
 
     /// <summary>
-    /// Gets or sets the opacity of the label (0 = fully transparent, 1 = opaque).
-    /// Live pass-through: setting it after attaching immediately updates the rendered widget.
+    /// Gets or sets the text color. Live pass-through: safe to set before or after attach.
     /// </summary>
-    public float Opacity
-    {
-        get => _opacity;
-        set { _opacity = value; if (_label != null) _label.Opacity = value; }
-    }
+    public Color TextColor { get; set; } = Color.White;
 
     /// <summary>
-    /// Gets or sets the TTF/OTF font asset name used to render the label's text (relative to the
-    /// game's Content folder). When null or empty, the engine default font is used. Can be set before
-    /// attaching; applied on attach.
+    /// Gets or sets whether the label is drawn. Safe to set before or after attach.
     /// </summary>
-    public string? FontAsset
-    {
-        get => _fontAsset;
-        set { _fontAsset = value; ApplyFont(); }
-    }
+    public bool Visible { get; set; } = true;
 
     /// <summary>
-    /// Gets or sets the size (in pixels) used when loading <see cref="FontAsset"/>. Defaults to 20.
+    /// Gets or sets the opacity (0 = fully transparent, 1 = opaque). Safe to set before or after attach.
     /// </summary>
-    public int FontSize
-    {
-        get => _fontSize;
-        set { _fontSize = value; ApplyFont(); }
-    }
+    public float Opacity { get; set; } = 1.0f;
 
     /// <summary>
-    /// Resolves a font asset name to the Myra font used by the label. Overridable for tests so no
-    /// real TTF file or graphics device is required.
+    /// Gets or sets the <c>.spritefont</c> asset name used to render the text (e.g. <c>Fonts/base</c>).
+    /// Resolved once on attach; when unloadable the label draws nothing. Defaults to
+    /// <c>Fonts/base</c> so XML that omits the property still renders — set it to another asset
+    /// (e.g. <c>Fonts/ComicMono</c>) for a themed look.
     /// </summary>
-    protected virtual object? ResolveFont(string assetName, int size) => GuiFontLoader.Load(assetName, size);
-
-    /// <summary>
-    /// Gets the label's current width in layout units. While auto-sized (the default), this is the
-    /// measured content size, so it reflects the actual text length instead of 0. Returns 0 when
-    /// not attached to a canvas.
-    /// </summary>
-    public float Width => _label?.Width ?? 0f;
-
-    /// <summary>
-    /// Gets the label's current height in layout units. While auto-sized (the default), this is the
-    /// measured content size. Returns 0 when not attached to a canvas.
-    /// </summary>
-    public float Height => _label?.Height ?? 0f;
+    public string FontAsset { get; set; } = "Fonts/base";
 
     /// <summary>
     /// Gets or sets how the label is positioned inside its canvas, horizontally.
-    /// <see cref="HorizontalAlignment.Left"/> (default) puts the label's left edge on the canvas's
-    /// left edge; <see cref="HorizontalAlignment.Center"/> centers it in the canvas;
-    /// <see cref="HorizontalAlignment.Right"/> puts its right edge on the canvas's right edge.
-    /// The entity's position relative to the canvas entity offsets (margin) from that reference.
-    /// Applied per frame during position sync; scale-aware.
+    /// <see cref="HorizontalAlignment.Left"/> (default) puts the text's left edge on the canvas's
+    /// left edge; <see cref="HorizontalAlignment.Center"/> centers it; <see cref="HorizontalAlignment.Right"/>
+    /// puts its right edge on the canvas's right edge. The entity's position relative to the canvas
+    /// entity offsets (margin) from that reference. No-op when there is no canvas ancestor.
     /// </summary>
     public HorizontalAlignment HorizontalAlignment { get; set; } = HorizontalAlignment.Left;
 
     /// <summary>
     /// Gets or sets how the label is positioned inside its canvas, vertically.
-    /// <see cref="VerticalAlignment.Top"/> (default) puts the label's top edge on the canvas's top
-    /// edge; <see cref="VerticalAlignment.Center"/> centers it in the canvas;
-    /// <see cref="VerticalAlignment.Bottom"/> puts its bottom edge on the canvas's bottom edge.
-    /// The entity's position relative to the canvas entity offsets (margin) from that reference.
-    /// Applied per frame during position sync; scale-aware.
+    /// <see cref="VerticalAlignment.Top"/> (default) puts the text's top edge on the canvas's top
+    /// edge; <see cref="VerticalAlignment.Center"/> centers it; <see cref="VerticalAlignment.Bottom"/>
+    /// puts its bottom edge on the canvas's bottom edge. No-op when there is no canvas ancestor.
     /// </summary>
     public VerticalAlignment VerticalAlignment { get; set; } = VerticalAlignment.Top;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="LabelComponent"/> class (template-friendly).
-    /// </summary>
+    /// <summary>Initializes a new instance of the <see cref="LabelComponent"/> class (template-friendly).</summary>
     public LabelComponent()
     {
     }
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="LabelComponent"/> class with initial text.
-    /// </summary>
+    /// <summary>Initializes a new instance of the <see cref="LabelComponent"/> class with initial text.</summary>
     /// <param name="text">The display text.</param>
     public LabelComponent(string text)
     {
         Text = text;
     }
 
+    /// <summary>
+    /// Gets the measured size of the current text in pixels (unscaled), or
+    /// <see cref="Vector2.Zero"/> when no font is loaded. Returns 0 when not attached.
+    /// Never throws: a font that cannot measure (unloaded, missing glyphs, or a
+    /// stub in tests) reports zero so layout and draw code degrade gracefully.
+    /// </summary>
+    public Vector2 MeasuredSize
+    {
+        get
+        {
+            if (_font == null)
+                return Vector2.Zero;
+
+            try
+            {
+                return _font.MeasureString(Text);
+            }
+            catch (Exception)
+            {
+                return Vector2.Zero;
+            }
+        }
+    }
+
     /// <inheritdoc />
     public override void OnAttach()
     {
-        // Resolve the nearest canvas in the entity hierarchy (this entity or an ancestor).
-        _canvasComponent = CanvasComponent.RequireCanvas(Owner);
+        base.OnAttach();
 
-        // Apply the current property values to the freshly created widget.
-        _label = WidgetFactory.CreateLabel(_text);
-        _label.TextColor = _textColor;
-        // Pin the transform origin to the top-left so scaling matches the alignment math,
-        // which assumes top-left scaling. Myra's default origin is the widget center.
-        _label.TransformOrigin = Vector2.Zero;
-        _label.Scale = _scale;
-        _label.Visible = _visible;
-        _label.Opacity = _opacity;
-
-        ApplyFont();
-
-        _canvasComponent.Canvas.AddWidget(_label);
-    }
-
-    /// <summary>
-    /// Resolves the configured font asset and applies it to the label widget, when attached and a
-    /// non-empty asset name is set. No-op otherwise, preserving the engine default font.
-    /// </summary>
-    private void ApplyFont()
-    {
-        if (_label == null || string.IsNullOrEmpty(_fontAsset))
-            return;
-
-        var font = ResolveFont(_fontAsset, _fontSize);
-        if (font != null)
-            _label.Font = font;
+        if (!string.IsNullOrWhiteSpace(FontAsset))
+        {
+            try
+            {
+                _font = ResolveFont(FontAsset);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[LabelComponent] Could not load font asset '{FontAsset}': {ex.Message}");
+                _font = null;
+            }
+        }
     }
 
     /// <inheritdoc />
     public override void OnDetach()
     {
-        if (_label != null && _canvasComponent != null)
-            _canvasComponent.Canvas.RemoveWidget(_label);
-
-        _label = null;
-        _canvasComponent = null;
+        _font = null;
+        base.OnDetach();
     }
 
     /// <inheritdoc />
-    public override void Update(GameTime gameTime)
+    public void Draw(SpriteBatch spriteBatch) => Draw(new SpriteBatchGuiDrawTarget(spriteBatch));
+
+    /// <summary>
+    /// Draws the label through <paramref name="target"/>. Visible to tests so draw position,
+    /// color, scale and opacity can be asserted without a graphics device.
+    /// </summary>
+    internal void Draw(IGuiDrawTarget target)
     {
-        if (_label == null || _canvasComponent == null || Owner == null)
+        if (!Visible || _font == null || Owner == null || string.IsNullOrEmpty(Text))
             return;
 
-        // Position the label inside its canvas by alignment; the entity's position relative to
-        // the canvas entity is a margin added on top of the aligned reference point.
-        var canvasEntity = _canvasComponent.Owner;
-        if (canvasEntity != null)
-        {
-            var margin = Owner.Position - canvasEntity.Position;
-            _label.Position = margin + GetAlignmentOffset(_canvasComponent.Canvas);
-        }
+        var position = ResolveDrawPosition(_font.MeasureString(Text));
+        var color = TextColor * Opacity;
+        _font.Draw(target, Text, position, color, Owner.Rotation, Owner.Scale);
     }
 
     /// <summary>
-    /// Computes where the label's top-left corner sits inside the canvas for the configured
-    /// alignment: Left/Top is (0, 0); Center shifts by half the canvas minus half the rendered
-    /// size; Right/Bottom shifts by the canvas size minus the rendered size. Rendered size is the
-    /// measured size multiplied by scale, since Myra scales from the top-left corner.
+    /// Resolves the draw position. When the owner carries an <see cref="AnchorComponent"/>,
+    /// the anchor has already placed the entity's top-left on the anchor point (accounting
+    /// for this label's alignment), so the entity's position is used as-is. Otherwise, when
+    /// a canvas ancestor exists, the alignment offset is applied on top of the entity's
+    /// canvas-relative position (margin). The offset is computed in unscaled canvas pixels
+    /// and the text is drawn scaled from the top-left origin, so scale-aware centering
+    /// matches the rendered size.
     /// </summary>
-    private Vector2 GetAlignmentOffset(ICanvas canvas)
+    internal Vector2 ResolveDrawPosition(Vector2 measuredSize)
     {
-        if (_label == null)
+        if (Owner == null)
             return Vector2.Zero;
 
-        var renderedSize = new Vector2(_label.Width * _scale.X, _label.Height * _scale.Y);
+        if (Owner.Components.Any(c => c is AnchorComponent))
+            return Owner.Position;
+
+        var canvasComponent = CanvasComponent.FindCanvas(Owner);
+        if (canvasComponent == null || canvasComponent.Owner == null)
+            return Owner.Position;
+
+        // When the entity owns its own canvas (e.g. a prefab button instance with a
+        // CanvasComponent on the same entity), its Position is already the canvas-relative
+        // margin — subtracting the canvas owner's position would collapse it to zero.
+        var margin = ReferenceEquals(canvasComponent.Owner, Owner)
+            ? Owner.Position
+            : Owner.Position - canvasComponent.Owner.Position;
+
+        // Alignment shifts the text from that reference point within the canvas.
+        var (canvasWidth, canvasHeight) = canvasComponent.GetCanvasSize();
+        var renderedSize = new Vector2(measuredSize.X * Owner.Scale.X, measuredSize.Y * Owner.Scale.Y);
         float x = HorizontalAlignment switch
         {
             HorizontalAlignment.Left => 0f,
-            HorizontalAlignment.Center => canvas.Width * 0.5f - renderedSize.X * 0.5f,
-            HorizontalAlignment.Right => canvas.Width - renderedSize.X,
+            HorizontalAlignment.Center => canvasWidth * 0.5f - renderedSize.X * 0.5f,
+            HorizontalAlignment.Right => canvasWidth - renderedSize.X,
             _ => 0f
         };
         float y = VerticalAlignment switch
         {
             VerticalAlignment.Top => 0f,
-            VerticalAlignment.Center => canvas.Height * 0.5f - renderedSize.Y * 0.5f,
-            VerticalAlignment.Bottom => canvas.Height - renderedSize.Y,
+            VerticalAlignment.Center => canvasHeight * 0.5f - renderedSize.Y * 0.5f,
+            VerticalAlignment.Bottom => canvasHeight - renderedSize.Y,
             _ => 0f
         };
-        return new Vector2(x, y);
+
+        var canvasRelative = margin + new Vector2(x, y);
+
+        // Screen-space canvases draw through the identity batch, where canvas-relative
+        // coordinates ARE screen coordinates. World-space canvases draw through the
+        // camera-transformed batch, so re-base on the canvas owner's world position.
+        return canvasComponent.IsScreenSpace
+            ? canvasRelative
+            : canvasComponent.Owner.Position + canvasRelative;
+    }
+
+    /// <summary>
+    /// Resolves the configured font asset to a drawable font. Overridable for tests
+    /// so no real content pipeline or graphics device is required.
+    /// </summary>
+    protected virtual IGuiFont? ResolveFont(string assetName)
+    {
+        var spriteFont = AssetManager.LoadAsset<FontAsset>(assetName)?.Font;
+        return spriteFont == null ? null : new SpriteFontGuiFont(spriteFont);
     }
 }

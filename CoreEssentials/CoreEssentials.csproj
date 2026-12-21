@@ -27,17 +27,9 @@
     <PackageReference Include="Aether.Physics2D.Diagnostics.MG" Version="2.1.1" />
     <PackageReference Include="Aether.Physics2D.MG" Version="2.1.1" />
     <PackageReference Include="MonoGame.Extended" Version="4.0.2" />
-    <PackageReference Include="Myra" Version="1.5.5" />
     <PackageReference Include="Microsoft.SourceLink.GitHub" Version="8.0.0" PrivateAssets="All" />
   </ItemGroup>  <ItemGroup>
     <Folder Include="src\Coroutines\" />
-  </ItemGroup>
-
-  <!-- Embedded resources shipped inside the NuGet DLL -->
-  <ItemGroup>
-    <EmbeddedResource Include="Content\StickyLogLayout.xml">
-      <LogicalName>CoreEssentials.Content.StickyLogLayout.xml</LogicalName>
-    </EmbeddedResource>
   </ItemGroup>
 
   <ItemGroup>

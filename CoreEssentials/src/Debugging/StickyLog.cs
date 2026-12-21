@@ -1,202 +1,190 @@
-﻿using CoreEssentials.GUI;
-using CoreEssentials.GUI.Factory;
-using CoreEssentials.GUI.Internal;
-using CoreEssentials.GUI.Types;
+using System;
+using System.Collections.Generic;
+using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem;
+using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components.BuiltIn;
 using CoreEssentials.Inputs;
 using Microsoft.Xna.Framework;
-using System.Collections.Generic;
+using Microsoft.Xna.Framework.Graphics;
 
 namespace CoreEssentials.Debugging
 {
     /// <summary>
-    /// Provides an on-screen log display for debugging purposes.
-    /// The StickyLog creates a semi-transparent overlay that can display persistent key-value pairs,
-    /// useful for showing debug information like FPS, entity counts, or other game state values.
+    /// On-screen log display: a semi-transparent overlay that shows persistent
+    /// key-value pairs, useful for diagnostics (FPS, entity counts, game state).
+    /// Built entirely from entity components — a root entity with a screen-space
+    /// <see cref="CanvasComponent"/> and a <see cref="GridComponent"/>, plus one
+    /// child entity per key/value label — so it draws through the same
+    /// <see cref="IDrawableComponent"/> path as the rest of the GUI. No scene
+    /// registration is required; <see cref="MainGame"/> pumps <see cref="Update"/>
+    /// and <see cref="Draw"/> directly.
     /// </summary>
     public class StickyLog
     {
-        /// <summary>
-        /// UI grid that contains all log entries.
-        /// </summary>
-        private IGrid? _grid;
-        
-        /// <summary>
-        /// Canvas that manages the grid widget.
-        /// </summary>
-        private ICanvas? _canvas;
-        
-        /// <summary>
-        /// Dictionary mapping log keys to their label UI elements.
-        /// </summary>
-        private readonly Dictionary<string, ILabel> _log = new();
+        private const string FontAssetName = "Fonts/base";
+        private const float PanelWidth = 300f;
+        private const float PanelHeight = 100f;
 
-        /// <summary>
-        /// Initializes a new instance of the StickyLog class and registers the toggle key handler.
-        /// </summary>
-        public StickyLog() {
+        private GameObjectEntity? _root;
+        private GridComponent? _grid;
+        private readonly Dictionary<string, LabelComponent> _log = new();
+
+        /// <summary>Initializes a new instance of the <see cref="StickyLog"/> class and registers the toggle key handler.</summary>
+        public StickyLog()
+        {
             Input.Keyboard.KeyPressed += ToggleGUI;
         }
 
-        /// <summary>
-        /// Finalizer that ensures proper cleanup of UI elements and event handlers.
-        /// </summary>
-        ~StickyLog() {
+        /// <summary>Finalizer that unsubscribes the toggle key handler.</summary>
+        ~StickyLog()
+        {
             Input.Keyboard.KeyPressed -= ToggleGUI;
+        }
 
-            if (_canvas != null)
-                _canvas.CleanUp();
-        }        
-        /// <summary>
-        /// Event handler that toggles the visibility of the log when the R key is pressed.
-        /// </summary>
-        /// <param name="sender">The source of the event, or <see langword="null"/>.</param>
-        /// <param name="e">The keyboard event arguments.</param>
+        /// <summary>Toggles visibility when the R key is pressed.</summary>
         private void ToggleGUI(object? sender, KeyboardEventArgs e)
         {
-            if(e.Key == Microsoft.Xna.Framework.Input.Keys.R && _grid != null)
-                this._grid.Visible = !this._grid.Visible;
+            if (e.Key == Microsoft.Xna.Framework.Input.Keys.R)
+                IsVisible = !IsVisible;
         }
-        
-        /// <summary>
-        /// Gets or sets a value indicating whether the log is visible.
-        /// </summary>
+
+        /// <summary>Gets or sets whether the log overlay is visible.</summary>
         public bool IsVisible
         {
-            get { return _grid != null && _grid.Visible; }
-            set { if (_grid != null) _grid.Visible = value; }
+            get => _grid?.Owner?.GetActive() ?? false;
+            set
+            {
+                if (_root != null)
+                    _root.SetActive(value);
+            }
         }
 
         /// <summary>
-        /// Creates and initializes the UI grid for displaying log entries.
-        /// The static grid structure is loaded from an embedded XML layout resource,
-        /// while runtime concerns (position, background brush) are set imperatively.
+        /// Builds the overlay's entity tree: a screen-space canvas root carrying a
+        /// 300x100 grid with 8px spacing and a semi-transparent black background.
+        /// Idempotent — calling it again rebuilds the tree from scratch.
         /// </summary>
         public void LoadGUI()
         {
-            // Initialize the Canvas via factory (returns ICanvas interface)
-            _canvas = CanvasFactory.CreateScreenSpace();
-            _canvas.SetPosition(new Vector2(10, 10)); // Default position, top-left with small margin
-            
-            // Load grid from embedded XML layout resource (background set declaratively in XML)
-            _grid = GuiSerializer.LoadGridFromXmlEmbedded("CoreEssentials.Content.StickyLogLayout.xml");
-
-            // Add the grid as a child of the canvas
-            _canvas.AddChild(_grid);
+            _root = new GameObjectEntity();
+            _root.AddComponent(new CanvasComponent(isScreenSpace: true));
+            _grid = _root.AddComponent(new GridComponent
+            {
+                Width = PanelWidth,
+                Height = PanelHeight,
+                RowSpacing = 8,
+                ColumnSpacing = 8,
+                BackgroundTint = new Color(0, 0, 0, 100),
+            });
+            _grid.ColumnProportions.AddRange(new[] { 1f, 2f });
+            _root.Position = new Vector2(10, 10);
+            _log.Clear();
         }
-        
-        /// <summary>
-        /// Updates the position of the sticky log on screen.
-        /// </summary>
-        /// <param name="gameTime">Provides a snapshot of timing values.</param>
+
+        /// <summary>Updates the grid layout from the current entry set.</summary>
         public void Update(GameTime gameTime)
         {
-            _canvas?.Update(gameTime);
+            _grid?.Update(gameTime);
         }
 
         /// <summary>
-        /// Logs a key-value pair to the on-screen display.
-        /// If the key already exists, its value is updated. Otherwise, a new entry is created.
+        /// Draws the grid background and every entry label. Called by
+        /// <see cref="CoreEssentials.MainGame"/> after the scene render.
         /// </summary>
-        /// <param name="key">The identifier for this log entry.</param>
-        /// <param name="value">The value to display.</param>
+        public void Draw(SpriteBatch spriteBatch)
+        {
+            if (_root == null || !_root.GetActive())
+                return;
+
+            var target = new SpriteBatchGuiDrawTarget(spriteBatch);
+            _grid?.Draw(target);
+
+            foreach (var label in _log.Values)
+                label.Draw(target);
+        }
+
+        /// <summary>
+        /// Logs a key-value pair to the on-screen display. If the key already
+        /// exists, its value is updated; otherwise a new entry is created.
+        /// </summary>
         public void Log(string key, string value)
         {
-            if (_log.ContainsKey(key))
+            if (_root == null || _grid == null)
+                return;
+
+            if (_log.TryGetValue(key, out var existing))
             {
-                _log[key].Text = value;
+                existing.Text = value;
+                return;
             }
-            else
-            {
-                CreateNewLabel(key, value);
-            }
-        }
 
-        /// <summary>
-        /// Creates a new key-value pair of labels in the UI grid.
-        /// </summary>
-        /// <param name="key">The identifier text to display.</param>
-        /// <param name="value">The value text to display.</param>
-        private void CreateNewLabel(string key, string value)
-        {
-            if (_grid == null) return;
+            int row = _log.Count;
 
-            int logCount = _log.Count;
+            var keyEntity = new GameObjectEntity();
+            _root.AddChild(keyEntity);
+            var keyLabel = keyEntity.AddComponent(new LabelComponent(key) { FontAsset = FontAssetName });
+            _grid.SetRow(keyEntity, row);
+            _grid.SetColumn(keyEntity, 0);
 
-            var keyLabel = WidgetFactory.CreateLabel(key);
-            _grid.SetColumn(keyLabel, 0);
-            _grid.SetRow(keyLabel, logCount);
-            _grid.AddChild(keyLabel);
-
-            var valueLabel = WidgetFactory.CreateLabel(value);
-            _grid.SetColumn(valueLabel, 1);
-            _grid.SetRow(valueLabel, logCount);
-            _grid.AddChild(valueLabel);
-
+            var valueEntity = new GameObjectEntity();
+            _root.AddChild(valueEntity);
+            var valueLabel = valueEntity.AddComponent(new LabelComponent(value) { FontAsset = FontAssetName });
+            _grid.SetRow(valueEntity, row);
+            _grid.SetColumn(valueEntity, 1);
 
             _log[key] = valueLabel;
         }
 
-        /// <summary>
-        /// Sets the position of the StickyLog on the screen.
-        /// </summary>
-        /// <param name="position">The position in screen coordinates.</param>
+        /// <summary>Sets the overlay's position in screen coordinates.</summary>
         public void SetPosition(Vector2 position)
         {
-            if (_canvas != null)
-            {
-                _canvas.SetPosition(position);
-            }
+            if (_root != null)
+                _root.Position = position;
         }
 
-        /// <summary>
-        /// Removes a specific log entry by key.
-        /// </summary>
-        /// <param name="key">The key of the log entry to remove.</param>
+        /// <summary>Removes a specific log entry by key, shifting later rows up.</summary>
         public void Remove(string key)
         {
-            if (_grid != null && _log.ContainsKey(key))
+            if (_grid == null || !_log.TryGetValue(key, out var label))
+                return;
+
+            var owner = label.Owner;
+            int row = _grid.GetRow(owner);
+            if (row < 0)
             {
-                // Find the row of the entry to remove
-                var logEntry = _log[key];
-                int rowToRemove = -1;
-
-                var foundWidget = _grid.Widgets.FirstOrDefault(w => w is ILabel label && label == logEntry);
-                if (foundWidget != null)
-                {
-                    rowToRemove = _grid.GetRow(foundWidget);
-                }
-
-                if (rowToRemove >= 0)
-                {
-                    // Remove the widgets for this entry
-                    var widgetsToRemove = _grid.Widgets.Where(w => _grid.GetRow(w) == rowToRemove).ToList();
-                    foreach (var widget in widgetsToRemove)
-                    {
-                        _grid.RemoveChild(widget);
-                    }
-
-                    // Shift up the rows for widgets below the removed row
-                    foreach (var widget in _grid.Widgets.Where(w => _grid.GetRow(w) > rowToRemove))
-                    {
-                        _grid.SetRow(widget, _grid.GetRow(widget) - 1);
-                    }
-
-                    // Remove from dictionary
-                    _log.Remove(key);
-                }
+                _log.Remove(key);
+                return;
             }
+
+            // Remove both entities in the row (key and value) and shift rows above up.
+            var toRemove = new List<Entity>();
+            foreach (var child in _root!.Children)
+            {
+                if (_grid.GetRow(child) == row)
+                    toRemove.Add(child);
+            }
+            foreach (var child in toRemove)
+                _root.RemoveChild(child);
+
+            foreach (var child in _root.Children)
+            {
+                if (_grid.GetRow(child) > row)
+                    _grid.SetRow(child, _grid.GetRow(child) - 1);
+            }
+
+            _log.Remove(key);
         }
 
-        /// <summary>
-        /// Clears all log entries.
-        /// </summary>
+        /// <summary>Clears all log entries.</summary>
         public void Clear()
         {
-            if (_grid != null)
-            {
-                _grid.ClearChildren();
-                _log.Clear();
-            }
+            if (_root == null || _grid == null)
+                return;
+
+            foreach (var child in new List<Entity>(_root.Children))
+                _root.RemoveChild(child);
+
+            _grid.ClearAssignments();
+            _log.Clear();
         }
     }
 }

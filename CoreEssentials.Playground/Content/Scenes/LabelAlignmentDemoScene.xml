@@ -105,9 +105,10 @@
                             </Components>
                         </EntityDefinition>
 
-                        <!-- Instructions in the bottom-left; the W/H reflect the standard 1280x720 viewport. -->
+                        <!-- Instructions in the bottom-left (above the persistent nav buttons);
+                             the W/H reflect the standard 1280x720 viewport. -->
                         <EntityDefinition Type="CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.GameObjectEntity">
-                            <Position X="16" Y="620" />
+                            <Position X="16" Y="540" />
                             <Components>
                                 <Component Type="CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components.BuiltIn.LabelComponent">
                                     <Properties>

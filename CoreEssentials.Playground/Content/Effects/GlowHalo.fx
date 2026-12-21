@@ -17,7 +17,7 @@ struct VSInput
 
 struct VSOutput
 {
-    float4 Position : POSITION;
+    float4 Position : SV_Position;
     float2 UV : TEXCOORD0;
 };
 
@@ -30,7 +30,7 @@ VSOutput MainVS(VSInput input)
     return output;
 }
 
-float4 MainPS(VSOutput input) : COLOR
+float4 MainPS(VSOutput input) : SV_Target0
 {
     // Distance from the quad center: 0 at center, ~1 at the edge of the square (corners > 1).
     float d = length(input.UV - 0.5) * 2.0;
@@ -50,7 +50,12 @@ technique GlowHaloTechnique
 {
     pass P0
     {
+#if defined(SM4)
         VertexShader = compile vs_4_0_level_9_1 MainVS();
-        PixelShader  = compile ps_4_0_level_9_1 MainPS();
+        PixelShader = compile ps_4_0_level_9_1 MainPS();
+#else
+        VertexShader = compile vs_3_0 MainVS();
+        PixelShader = compile ps_3_0 MainPS();
+#endif
     }
 }

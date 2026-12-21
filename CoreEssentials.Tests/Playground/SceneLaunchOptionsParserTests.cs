@@ -15,6 +15,7 @@ namespace CoreEssentials.Tests.Playground
             Assert.Null(options.Scene);
             Assert.Null(options.RunForSeconds);
             Assert.False(options.NoFocusPause);
+            Assert.Null(options.CapturePath);
         }
 
         [Fact]
@@ -97,6 +98,33 @@ namespace CoreEssentials.Tests.Playground
             Assert.Equal("BallScene.xml", options.Scene);
             Assert.Null(options.RunForSeconds);
             Assert.False(options.NoFocusPause);
+        }
+
+        [Fact]
+        public void Parse_CapturePath_SetsCapturePath()
+        {
+            var options = SceneLaunchOptionsParser.Parse(new[] { "--capture", @"C:\shots\HomeScene.png" });
+
+            Assert.Equal(@"C:\shots\HomeScene.png", options.CapturePath);
+            Assert.Null(options.Scene);
+            Assert.Null(options.RunForSeconds);
+        }
+
+        [Fact]
+        public void Parse_Capture_WithOtherOptions_SetsAll()
+        {
+            var options = SceneLaunchOptionsParser.Parse(new[] { "--scene", "HomeScene.xml", "--run-for", "6", "--no-focus-pause", "--capture", "home.png" });
+
+            Assert.Equal("HomeScene.xml", options.Scene);
+            Assert.Equal(6.0, options.RunForSeconds);
+            Assert.True(options.NoFocusPause);
+            Assert.Equal("home.png", options.CapturePath);
+        }
+
+        [Fact]
+        public void Parse_CaptureMissingValue_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => SceneLaunchOptionsParser.Parse(new[] { "--capture" }));
         }
 
         [Fact]

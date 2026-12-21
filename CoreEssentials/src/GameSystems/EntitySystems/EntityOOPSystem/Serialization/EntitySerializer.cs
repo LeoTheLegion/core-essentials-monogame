@@ -265,10 +265,16 @@ public static class EntitySerializer
         }
     }
 
-    /// <summary>Handles properties that have special migration logic (e.g., Scale moved from SpriteComponent to Entity).</summary>
+    /// <summary>
+    /// Handles properties that have special migration logic. <c>Scale</c> lives on the
+    /// entity's transform now (not on the component), so a component-level <c>Scale</c>
+    /// property in XML is applied to the entity instead — for sprites and for GUI
+    /// components (Label/Button), which draw scaled from the entity transform.
+    /// </summary>
     private static void HandleSpecialProperties(Entity entity, EntityComponent component, string propertyName, string propertyValue)
     {
-        if (propertyName != "Scale" || component is not Components.BuiltIn.SpriteComponent)
+        if (propertyName != "Scale" ||
+            component is not (Components.BuiltIn.SpriteComponent or Components.BuiltIn.LabelComponent or Components.BuiltIn.ButtonComponent))
             return;
 
         var parts = propertyValue.Split(',');
