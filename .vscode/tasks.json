@@ -26,12 +26,27 @@
                 "-Port", "8080"
             ],
             "isBackground": true,
-            "problemMatcher": [],
-            "background": {
-                "activeOnStart": true,
-                "beginsPattern": "^Serving .* on http://localhost:8080/",
-                "endsPattern": "^Serving .* on http://localhost:8080/"
+            "problemMatcher": {
+                "owner": "serve-web",
+                "pattern": { "regexp": "^\\s*(.+?)(?:\\(\\d+,\\d+\\))?\\s*:\\s*error\\s+(.+)$", "file": 1, "message": 2 },
+                "background": {
+                    "activeOnStart": true,
+                    "beginsPattern": "^Published to ",
+                    "endsPattern": "^Serving .* on http://localhost:8080/"
+                }
             }
+        },
+        {
+            "label": "launch-edge",
+            "type": "process",
+            "command": "pwsh",
+            "args": [
+                "-NoProfile",
+                "-Command",
+                "Start-Process -FilePath 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe' -ArgumentList '--remote-debugging-port=9222','--user-data-dir=${workspaceFolder}/.vscode/edge-debug-profile','--no-first-run','--no-default-browser-check','http://localhost:8080/'"
+            ],
+            "dependsOn": "build-web",
+            "problemMatcher": []
         },
         {
             "label": "build",

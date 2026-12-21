@@ -371,3 +371,4 @@ CoreEssentials.Playground/PhysicsScene_Save.xml
 CoreEssentials.Playground.Web/wwwroot/Content/
 CoreEssentials.Playground/Content/bin/
 CoreEssentials.Playground/Content/obj/
+.vscode/edge-debug-profile/
