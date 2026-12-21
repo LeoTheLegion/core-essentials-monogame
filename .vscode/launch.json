@@ -20,7 +20,7 @@
             // Terminal. No coreclr debugger attach is possible for browser-wasm;
             // use the browser's DevTools (and rebuild + refresh) to debug.
             "name": "Playground (Web)",
-            "type": "chrome",
+            "type": "pwa-chrome",
             "request": "launch",
             "preLaunchTask": "build-web",
             "url": "http://localhost:8080/",

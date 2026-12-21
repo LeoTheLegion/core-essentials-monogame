@@ -26,11 +26,14 @@
                 "-Port", "8080"
             ],
             "isBackground": true,
-            "problemMatcher": [],
-            "background": {
-                "activeOnStart": true,
-                "beginsPattern": "^Serving .* on http://localhost:8080/",
-                "endsPattern": "^Serving .* on http://localhost:8080/"
+            "problemMatcher": {
+                "owner": "serve-web",
+                "pattern": { "regexp": "^\\s*(.+?)(?:\\(\\d+,\\d+\\))?\\s*:\\s*error\\s+(.+)$", "file": 1, "message": 2 },
+                "background": {
+                    "activeOnStart": true,
+                    "beginsPattern": "^Published to ",
+                    "endsPattern": "^Serving .* on http://localhost:8080/"
+                }
             }
         },
         {
