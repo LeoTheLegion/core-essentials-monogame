@@ -37,6 +37,18 @@
             }
         },
         {
+            "label": "launch-edge",
+            "type": "process",
+            "command": "pwsh",
+            "args": [
+                "-NoProfile",
+                "-Command",
+                "Start-Process -FilePath 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe' -ArgumentList '--remote-debugging-port=9222','--user-data-dir=${workspaceFolder}/.vscode/edge-debug-profile','--no-first-run','--no-default-browser-check','http://localhost:8080/'"
+            ],
+            "dependsOn": "build-web",
+            "problemMatcher": []
+        },
+        {
             "label": "build",
             "command": "dotnet",
             "type": "process",
