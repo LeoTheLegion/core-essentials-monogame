@@ -279,9 +279,7 @@ namespace CoreEssentials
             }
 
             // GUI is entity-focused: CanvasComponent/LabelComponent/ButtonComponent draw
-            // through EntitySystem (screen-space pass), so no GUI engine is initialized
-            // here. The legacy widget-based GUIManager/StickyLog boot is retired — see
-            // Phase 4 of the entity-GUI work for their removal.
+            // through EntitySystem (screen-space pass); no separate GUI engine is initialized.
         }
 
         /// <summary>
