@@ -177,6 +177,27 @@ jobs:
       if: steps.monogame.outputs.cache-hit != 'true'
       uses: microsoft/setup-msbuild@v2
 
+    - name: Build browser-wasm native runtime
+      if: steps.monogame.outputs.cache-hit != 'true'
+      shell: pwsh
+      env:
+        DOTNET_ROOT: 'C:\Program Files\dotnet'
+      run: |
+        Set-Location (Join-Path $env:MONOGAME_PATH 'native\monogame\browser-wasm')
+        cmake --preset browser-wasm-release
+        if ($LASTEXITCODE -ne 0) { exit 1 }
+        cmake --build --preset browser-wasm-release
+        if ($LASTEXITCODE -ne 0) { exit 1 }
+
+    - name: Verify browser-wasm native files
+      if: steps.monogame.outputs.cache-hit != 'true'
+      shell: pwsh
+      run: |
+        $dir = Join-Path $env:MONOGAME_PATH 'Artifacts\native\mgruntime\webgl2\browser-wasm\Release'
+        foreach ($file in @('mgruntime.a', 'libSDL2.a', 'libFAudio.a')) {
+          if (-not (Test-Path (Join-Path $dir $file))) { exit 1 }
+        }
+
     - name: Build native mgpipeline
       if: steps.monogame.outputs.cache-hit != 'true'
       shell: pwsh
