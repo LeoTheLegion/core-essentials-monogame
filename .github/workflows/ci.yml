@@ -15,8 +15,60 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  version-check:
+    if: github.event_name != 'pull_request' || github.base_ref == 'main' || github.base_ref == 'master'
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - name: Validate version
+      shell: bash
+      run: |
+        VERSION=$(grep -oP '(?<=<Version>)[^<]+' CoreEssentials/CoreEssentials.csproj)
+        if [ -z "$VERSION" ]; then
+          echo "::error::Could not extract version from CoreEssentials/CoreEssentials.csproj"
+          exit 1
+        fi
+        if [ ! -f "changelog/changelog_v$VERSION.md" ]; then
+          echo "::error::Missing changelog/changelog_v$VERSION.md for version $VERSION"
+          exit 1
+        fi
+        git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null 2>&1
+        RC=$?
+        if [ "$RC" -eq 0 ]; then
+          echo "::error::Tag v$VERSION already exists on origin"
+          exit 1
+        elif [ "$RC" -ne 1 ]; then
+          echo "::error::git ls-remote failed for refs/tags/v$VERSION (exit code $RC)"
+          exit 1
+        fi
+
+    - name: Validate version bump on pull request
+      if: github.event_name == 'pull_request'
+      shell: bash
+      run: |
+        VERSION=$(grep -oP '(?<=<Version>)[^<]+' CoreEssentials/CoreEssentials.csproj)
+        git fetch origin "${{ github.base_ref }}"
+        BASE_VERSION=$(git show "origin/${{ github.base_ref }}:CoreEssentials/CoreEssentials.csproj" | grep -oP '(?<=<Version>)[^<]+')
+        if [ -z "$BASE_VERSION" ]; then
+          echo "::error::Could not extract version from ${{ github.base_ref }}:CoreEssentials/CoreEssentials.csproj"
+          exit 1
+        fi
+        if [ "$VERSION" = "$BASE_VERSION" ]; then
+          echo "::error::Version $VERSION was not bumped from ${{ github.base_ref }} (version $BASE_VERSION)"
+          exit 1
+        fi
+
   build:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    needs: version-check
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.version-check.result == 'success' || needs.version-check.result == 'skipped')
     timeout-minutes: 20
     runs-on: ubuntu-latest
     permissions:
@@ -75,7 +127,7 @@ jobs:
         if-no-files-found: error
         
   test:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.build.result == 'success'
     timeout-minutes: 20
     runs-on: windows-latest
     needs: build

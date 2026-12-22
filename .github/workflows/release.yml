@@ -193,5 +193,6 @@ jobs:
         files: |
           CoreEssentials/bin/Release/*.nupkg
           CoreEssentials/bin/Release/*.snupkg
-        generate_release_notes: true
+        body_path: changelog/changelog_v${{ needs.auto-tag.outputs.VERSION }}.md
+        generate_release_notes: false
         name: Release ${{ needs.auto-tag.outputs.VERSION }}
