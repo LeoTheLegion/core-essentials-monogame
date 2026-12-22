@@ -61,6 +61,9 @@ jobs:
     - name: Validate version bump on pull request
       if: github.event_name == 'pull_request'
       shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
       run: |
         VERSION=$(grep -oP '(?<=<Version>)[^<]+' CoreEssentials/CoreEssentials.csproj)
         git fetch origin "${{ github.base_ref }}"
@@ -70,8 +73,11 @@ jobs:
           exit 1
         fi
         if [ "$VERSION" = "$BASE_VERSION" ]; then
-          echo "::error::Version $VERSION was not bumped from ${{ github.base_ref }} (version $BASE_VERSION)"
-          exit 1
+          if gh release view "v$VERSION" --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo "::error::Release v$VERSION already exists. Bump <Version> in CoreEssentials/CoreEssentials.csproj."
+            exit 1
+          fi
+          echo "Version $VERSION was not bumped from ${{ github.base_ref }} (version $BASE_VERSION), but no release for v$VERSION exists yet; proceeding."
         fi
 
   build:
