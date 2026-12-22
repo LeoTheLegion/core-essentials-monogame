@@ -100,7 +100,8 @@ jobs:
         set -euo pipefail
         dotnet nuget push "CoreEssentials/bin/Release/CoreEssentials-MonoGame.${{ steps.get_version.outputs.VERSION }}.snupkg" \
           --source https://nuget.pkg.github.com/LeoTheLegion/index.json \
-          --api-key "$GH_TOKEN"
+          --api-key "$GH_TOKEN" \
+          --symbol-source https://nuget.pkg.github.com/LeoTheLegion/index.json
 
     - name: Verify packages on GitHub Packages
       env:
