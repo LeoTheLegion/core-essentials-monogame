@@ -19,6 +19,7 @@ permissions:
 
 jobs:
   ci:
+    if: github.ref_name == 'development'
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
@@ -107,7 +108,6 @@ jobs:
 
   # ── Job 2: Verify tag on main/master ────────────────────────────────────────
   auto-tag:
-    needs: ci
     if: github.ref_name == 'main' || github.ref_name == 'master'
     runs-on: ubuntu-latest
     outputs:
@@ -200,7 +200,7 @@ jobs:
 
   # ── Job 3: Download from GitHub Packages & publish NuGet package ────────────
   publish:
-    needs: [ci, auto-tag]
+    needs: auto-tag
     if: github.ref_name == 'main' || github.ref_name == 'master'
     runs-on: ubuntu-latest
     permissions:
