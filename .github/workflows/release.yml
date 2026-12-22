@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - master
+      - development
   workflow_dispatch:
     inputs:
       branch:
@@ -22,14 +23,96 @@ jobs:
     permissions:
       contents: read
 
-  # ── Job 1: Auto-tag if version changed ──────────────────────────────────────
+  # ── Job 1: Publish package to GitHub Packages on development ────────────────
+  publish-github-packages:
+    needs: ci
+    if: github.ref_name == 'development'
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+      contents: write
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.inputs.branch || github.ref }}
+        fetch-depth: 0
+
+    - name: Extract version from csproj
+      id: get_version
+      run: |
+        VERSION=$(grep -oP '(?<=<Version>)[^<]+' CoreEssentials/CoreEssentials.csproj)
+        if [ -z "$VERSION" ]; then
+          echo "::error::Could not extract version from CoreEssentials/CoreEssentials.csproj"
+          exit 1
+        fi
+        if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          echo "::error::Version '$VERSION' does not match expected format X.Y.Z"
+          exit 1
+        fi
+        TAG="v${VERSION}"
+        echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
+        echo "TAG=$TAG" >> $GITHUB_OUTPUT
+        echo "Extracted version: v$VERSION (tag: $TAG)"
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: 10.0.x
+
+    - name: Restore dependencies
+      run: dotnet restore CoreEssentials/CoreEssentials.csproj
+
+    - name: Build
+      run: dotnet build CoreEssentials/CoreEssentials.csproj --no-restore -c Release
+
+    - name: Pack
+      run: dotnet pack CoreEssentials/CoreEssentials.csproj --no-build -c Release /p:Version=${{ steps.get_version.outputs.VERSION }} /p:IncludeSymbols=true /p:SymbolPackageFormat=snupkg
+
+    - name: Delete existing GitHub Packages version
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        VERSION="${{ steps.get_version.outputs.VERSION }}"
+        VERSION_ID=$(gh api --paginate "/users/LeoTheLegion/packages/nuget/CoreEssentials-MonoGame/versions" --jq --arg v "$VERSION" '.[] | select(.name == $v) | .id' | head -n 1)
+        if [ -n "$VERSION_ID" ]; then
+          echo "Deleting existing GitHub Packages version $VERSION (id: $VERSION_ID)"
+          gh api --method DELETE "/users/LeoTheLegion/packages/nuget/CoreEssentials-MonoGame/versions/$VERSION_ID" || true
+        else
+          echo "No existing GitHub Packages version $VERSION found."
+        fi
+
+    - name: Push to GitHub Packages
+      run: |
+        dotnet nuget push "CoreEssentials/bin/Release/CoreEssentials-MonoGame.${{ steps.get_version.outputs.VERSION }}.nupkg" \
+          --source https://nuget.pkg.github.com/LeoTheLegion/index.json \
+          --api-key ${{ secrets.GITHUB_TOKEN }}
+        dotnet nuget push "CoreEssentials/bin/Release/CoreEssentials-MonoGame.${{ steps.get_version.outputs.VERSION }}.snupkg" \
+          --source https://nuget.pkg.github.com/LeoTheLegion/index.json \
+          --api-key ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Create and push tag
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        TAG="v${{ steps.get_version.outputs.VERSION }}"
+        git config user.name 'github-actions[bot]'
+        git config user.email 'github-actions[bot]@users.noreply.github.com'
+
+        # Create the tag, or force-move it to the current commit if it already exists.
+        git tag -fa "$TAG" -m "Release $TAG"
+        git push --force origin "$TAG"
+        echo "Successfully created and pushed tag $TAG"
+
+  # ── Job 2: Verify tag on main/master ────────────────────────────────────────
   auto-tag:
     needs: ci
+    if: github.ref_name == 'main' || github.ref_name == 'master'
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.get_version.outputs.VERSION }}
       tag: ${{ steps.get_version.outputs.TAG }}
-      tagged: ${{ steps.create_tag.outputs.TAGGED }}
 
     steps:
     - name: Checkout code
@@ -73,7 +156,7 @@ jobs:
       run: |
         CURRENT="${{ steps.get_version.outputs.VERSION }}"
         PREVIOUS="${{ steps.get_previous.outputs.PREVIOUS_VERSION }}"
-        
+
         if [ -z "$PREVIOUS" ]; then
           echo "BUMP_NEEDED=true" >> $GITHUB_OUTPUT
           echo "No previous tag exists — creating first release tag."
@@ -85,13 +168,7 @@ jobs:
           echo "Version bumped from v${PREVIOUS} to v${CURRENT}"
         fi
 
-    - name: Skip if version unchanged
-      if: steps.check_bump.outputs.BUMP_NEEDED != 'true'
-      run: |
-        echo "TAGGED=false" >> $GITHUB_OUTPUT
-        exit 0
-
-    - name: Check if tag already exists remotely
+    - name: Check if tag exists remotely
       id: check_remote
       if: steps.check_bump.outputs.BUMP_NEEDED == 'true'
       run: |
@@ -102,40 +179,29 @@ jobs:
           echo "EXISTS=false" >> $GITHUB_OUTPUT
         fi
 
-    - name: Fail if tag already exists
+    - name: Fail if tag is missing
+      if: steps.check_bump.outputs.BUMP_NEEDED == 'true' && steps.check_remote.outputs.EXISTS != 'true'
+      run: |
+        TAG="v${{ steps.get_version.outputs.VERSION }}"
+        echo "::error::Tag $TAG missing. Push to development first."
+        exit 1
+
+    - name: Fail if release already exists
       if: steps.check_bump.outputs.BUMP_NEEDED == 'true' && steps.check_remote.outputs.EXISTS == 'true'
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        GH_REPO: ${{ github.repository }}
       run: |
         TAG="v${{ steps.get_version.outputs.VERSION }}"
-        # An existing tag is fine (it will be force-moved below) unless a
-        # GitHub release already exists for it.
-        if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+        if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
           echo "::error::Release $TAG already exists. Bump <Version> in CoreEssentials/CoreEssentials.csproj."
           exit 1
         fi
-        echo "Tag $TAG exists on remote but no release exists yet; it will be force-moved."
+        echo "Tag $TAG exists on remote and no release exists yet."
 
-    - name: Create and push tag
-      id: create_tag
-      if: steps.check_bump.outputs.BUMP_NEEDED == 'true'
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      run: |
-        TAG="v${{ steps.get_version.outputs.VERSION }}"
-        git config user.name 'github-actions[bot]'
-        git config user.email 'github-actions[bot]@users.noreply.github.com'
-
-        # Create the tag, or force-move it to the current commit if it already exists.
-        git tag -fa "$TAG" -m "Release $TAG"
-        git push --force origin "$TAG"
-        echo "TAGGED=true" >> $GITHUB_OUTPUT
-        echo "Successfully created and pushed tag $TAG"
-
-  # ── Job 2: Build, pack & publish NuGet package ──────────────────────────────
+  # ── Job 3: Download from GitHub Packages & publish NuGet package ────────────
   publish:
     needs: [ci, auto-tag]
+    if: github.ref_name == 'main' || github.ref_name == 'master'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -170,14 +236,18 @@ jobs:
           exit 1
         fi
 
-    - name: Restore dependencies
-      run: dotnet restore CoreEssentials/CoreEssentials.csproj
-
-    - name: Build
-      run: dotnet build CoreEssentials/CoreEssentials.csproj --no-restore -c Release
-
-    - name: Pack
-      run: dotnet pack CoreEssentials/CoreEssentials.csproj --no-build -c Release /p:Version=${{ needs.auto-tag.outputs.VERSION }}
+    - name: Download packages from GitHub Packages
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        VERSION="${{ needs.auto-tag.outputs.VERSION }}"
+        mkdir -p packages
+        curl --fail --location --header "Authorization: Bearer $GH_TOKEN" \
+          --output "packages/CoreEssentials-MonoGame.${VERSION}.nupkg" \
+          "https://nuget.pkg.github.com/LeoTheLegion/download/coreessentials-monogame/${VERSION}/coreessentials-monogame.${VERSION}.nupkg"
+        curl --fail --location --header "Authorization: Bearer $GH_TOKEN" \
+          --output "packages/CoreEssentials-MonoGame.${VERSION}.snupkg" \
+          "https://nuget.pkg.github.com/LeoTheLegion/download/coreessentials-monogame/${VERSION}/coreessentials-monogame.${VERSION}.snupkg"
 
     - name: NuGet login (OIDC)
       uses: NuGet/login@v1
@@ -187,7 +257,7 @@ jobs:
 
     - name: Publish to NuGet.org
       run: |
-        dotnet nuget push CoreEssentials/bin/Release/CoreEssentials-MonoGame.${{ needs.auto-tag.outputs.VERSION }}.nupkg \
+        dotnet nuget push packages/CoreEssentials-MonoGame.${{ needs.auto-tag.outputs.VERSION }}.nupkg \
           --source https://api.nuget.org/v3/index.json \
           --api-key "${{ steps.nuget_login.outputs.NUGET_API_KEY }}"
 
@@ -196,8 +266,8 @@ jobs:
       with:
         tag_name: ${{ needs.auto-tag.outputs.TAG }}
         files: |
-          CoreEssentials/bin/Release/*.nupkg
-          CoreEssentials/bin/Release/*.snupkg
+          packages/*.nupkg
+          packages/*.snupkg
         body_path: changelog/changelog_v${{ needs.auto-tag.outputs.VERSION }}.md
         generate_release_notes: false
         name: Release ${{ needs.auto-tag.outputs.VERSION }}
