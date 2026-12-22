@@ -1,5 +1,9 @@
 # GUI System
 
+> **Superseded.** The GUI is now entity-focused (no widget engine, `SpriteFont`
+> text). See [EntityGUI.md](./EntityGUI.md). This page describes the retired
+> Myra-based widget model and is kept for reference only.
+
 CoreEssentials-MonoGame provides an abstraction layer over the Myra UI framework, giving you a clean, engine-agnostic API for building user interfaces. All widgets are created through factories and interact via interfaces — concrete implementation types are never exposed to your code.
 
 ## Key Components
@@ -211,146 +215,6 @@ EngineResolver.SetEngine(new CustomGuiEngine());
 // Or restore the default Myra engine
 EngineResolver.SetEngine(new GuiManagerImpl());
 ```
-
-## XML Layout Support 📄
-
-CoreEssentials provides a `GuiSerializer` class for parsing UI layouts from XML strings or asset files. This enables data-driven UI design while maintaining our abstraction layer — all widgets are returned as interface types, with no Myra types exposed.
-
-### String-Based Loading (Inline XML)
-
-Define your layout directly in code using an XML string:
-
-```csharp
-using CoreEssentials.GUI;
-using CoreEssentials.GUI.Types;
-using Microsoft.Xna.Framework;
-
-// Define UI layout as a string
-string inlineXml = @"
-<Panel Width=""400"" Height=""300"" X=""100"" Y=""100"">
-    <Label Text=""Score: 0"" Width=""300"" X=""50"" Y=""20"" TextColor=""Yellow"" />
-    <Button Text=""Reset Score"" Width=""150"" Height=""40"" X=""125"" Y=""200"" />
-</Panel>";
-
-// Parse the XML and get an IPanel (interface type)
-IPanel panel = GuiSerializer.LoadPanelFromXml(inlineXml, contentManager);
-
-// Find widgets by iterating children
-IButton resetButton = panel.Children.OfType<IButton>().FirstOrDefault();
-if (resetButton != null)
-{
-    resetButton.Clicked += (_) => 
-    {
-        var label = panel.Children.OfType<ILabel>().FirstOrDefault();
-        if (label != null) label.Text = "Score: 0";
-    };
-}
-
-// Add to the GUI root hierarchy
-GUIManager.AddWidget(panel);
-```
-
-### Asset-Based Loading (XML File)
-
-Store your layout in a `.xml` file under the `Content/` directory and load it at runtime:
-
-1. Create an XML file, e.g., `Content/layout/main.xml`:
-   ```xml
-   <Panel Width="300" Height="200">
-       <Label Text="Asset Loaded Panel" X="20" Y="20" />
-       <Button Text="Load Asset" X="50" Y="80" />
-   </Panel>
-   ```
-
-2. Load the XML asset and parse it:
-   ```csharp
-   using CoreEssentials.Assets;
-   
-   // Create an XMLAsset pointing to your file path
-   var xmlAsset = new XMLAsset("layout/main.xml");
-   xmlAsset.Load(contentManager);  // Reads directly from disk
-   
-   // Parse the asset content into interface types
-   IPanel panel = GuiSerializer.LoadPanelFromXml(xmlAsset, contentManager);
-   
-   GUIManager.AddWidget(panel);
-   ```
-
-### Supported Widget Types
-
-| XML Element | Interface Type | Key Properties |
-|-------------|----------------|----------------|
-| `<Label>` | `ILabel` | Text, Width, Height, X, Y, TextColor |
-| `<Button>` | `IButton` | Text, Width, Height, X, Y |
-| `<Panel>` | `IPanel` | Width, Height, X, Y, BorderThickness |
-| `<Grid>` | `IGrid` | RowSpacing, ColumnSpacing, children |
-
-### XML Attribute Conventions
-
-- **Property mapping**: XML attribute names map 1:1 to interface property names (case-insensitive). Position attributes use `X` and `Y`.
-- **Child recursion**: Container elements (`<Panel>`, `<Grid>`) automatically parse nested child widgets.
-- **Optional Id**: Use the `Id` attribute for later identification, though ID-based lookup is not yet implemented in `GuiSerializer`.
-
-### Event Handling Pattern
-
-XML cannot directly wire up event handlers. The recommended approach is to parse the layout first, then attach handlers via code:
-
-```csharp
-var panel = GuiSerializer.LoadPanelFromXml(xmlString, contentManager);
-
-// Find button by type/position and attach handler
-IButton myButton = panel.Children.OfType<IButton>().FirstOrDefault();
-if (myButton != null)
-{
-    myButton.Clicked += (_) => 
-    {
-        // Handle click
-    };
-}
-
-GUIManager.AddWidget(panel);
-```
-
-### Content Manager Integration
-
-`GuiSerializer` accepts an optional `IContentManager` for resolving asset paths (e.g., fonts, brushes). If not provided, these properties will be null — acceptable for simple layouts but should be documented if your design relies on them.
-
-> **Note: XML files use `/copy:` in Content.mgcb**
-> 
-> Unlike textures or font files that are processed by MonoGame's content pipeline (using `/build:`), raw data files like `.xml`, `.json`, and `.csv` should be configured with `/copy:` in `Content.mgcb`. This tells the pipeline to simply copy the file as-is to the output directory without any transformation.
-> 
-> Example entry in your project's `Content/Content.mgcb`:
-> ```
-> #begin layout/main.xml
-> /copy:layout/main.xml
-> ```
-
----
-
-### Real-world Example: Debug Overlay with StickyLog ⭐
-
-The `StickyLog` class in the `CoreEssentials.Debugging` namespace is a real-world example of XML layouts powering runtime UI. It displays an on-screen debug overlay that can show key-value pairs (FPS, entity counts, game state) during development.
-
-**Imperative setup** (~15 lines):
-```csharp
-_grid = WidgetFactory.CreateGrid();
-_grid.RowSpacing = 8; _grid.ColumnSpacing = 8;
-_grid.Background = Color.Black.WithAlpha(100).AsBrush();
-_grid.AutoWidth = false; _grid.Width = 300;
-_grid.AutoHeight = false; _grid.Height = 100;
-_grid.Visible = true;
-```
-
-**Declarative XML layout** (3 lines):
-```csharp
-// Grid structure loaded from embedded resource: CoreEssentials.Content.StickyLogLayout.xml
-_grid = GuiSerializer.LoadGridFromXmlEmbedded("CoreEssentials.Content.StickyLogLayout.xml");
-_grid.Background = Color.Black.WithAlpha(100).AsBrush(); // opacity still set imperatively
-```
-
-The XML layout file (`StickyLogLayout.xml`) defines the static container structure — dimensions, spacing, visibility. Runtime-dynamic elements (individual log entries added via `CreateNewLabel()`) remain imperative, which is correct: **XML for static structure, code for dynamic content**.
-
----
 
 ## UI Components
 

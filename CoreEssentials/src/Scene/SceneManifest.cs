@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Xml.Linq;
+using CoreEssentials.Utils;
 
 namespace CoreEssentials.Scenes;
 
@@ -52,7 +53,7 @@ public sealed class SceneManifest
     public int NextOf(int index) => Math.Min(index + 1, GameScenes.Count - 1);
 
     /// <summary>The position to move to from <paramref name="index"/> via "previous"; clamped at the first entry.</summary>
-    public int PreviousOf(int index) => Math.Max(index - 1, 0);
+    public static int PreviousOf(int index) => Math.Max(index - 1, 0);
 
     /// <summary>
     /// Resolves the loading screen for a transition into <paramref name="sceneName"/>:
@@ -78,7 +79,7 @@ public sealed class SceneManifest
         XDocument doc;
         try
         {
-            doc = XDocument.Parse(xmlData);
+            doc = SafeXml.Parse(xmlData);
         }
         catch (System.Xml.XmlException ex)
         {
@@ -136,7 +137,7 @@ public sealed class SceneManifest
             RejectUnknownAttributes(child, SceneAttributes);
 
             var name = RequireAttribute(child, "Name", "Scene");
-            var loadingScreen = (string?)child.Attribute("LoadingScreen")?.Value;
+            var loadingScreen = child.Attribute("LoadingScreen")?.Value;
 
             if (scenes.Any(s => s.Name == name))
                 throw new FormatException($"Duplicate <Scene Name=\"{name}\"> in <GameScenes>.");
@@ -160,7 +161,7 @@ public sealed class SceneManifest
             RejectUnknownAttributes(child, LoadingSceneAttributes);
 
             var name = RequireAttribute(child, "Name", "LoadingScene");
-            var isDefault = ParseBoolAttribute((string?)child.Attribute("Default")?.Value, "Default", name);
+            var isDefault = ParseBoolAttribute(child.Attribute("Default")?.Value, "Default", name);
 
             if (screens.Any(s => s.Name == name))
                 throw new FormatException($"Duplicate <LoadingScene Name=\"{name}\"> in <LoadingScenes>.");
@@ -181,7 +182,7 @@ public sealed class SceneManifest
 
     private static string RequireAttribute(XElement element, string attribute, string context)
     {
-        var value = (string?)element.Attribute(attribute)?.Value;
+        var value = element.Attribute(attribute)?.Value;
         if (string.IsNullOrWhiteSpace(value))
             throw new FormatException($"<{element.Name.LocalName}> in <{context}> is missing its required '{attribute}' attribute.");
         return value;
@@ -196,10 +197,7 @@ public sealed class SceneManifest
 
     private static void RejectUnknownAttributes(XElement element, HashSet<string> allowed)
     {
-        foreach (var attribute in element.Attributes())
-        {
-            if (!allowed.Contains(attribute.Name.LocalName))
-                throw new FormatException($"Unknown attribute '{attribute.Name.LocalName}' on <{element.Name.LocalName}>.");
-        }
+        foreach (var attribute in element.Attributes().Where(a => !allowed.Contains(a.Name.LocalName)))
+            throw new FormatException($"Unknown attribute '{attribute.Name.LocalName}' on <{element.Name.LocalName}>.");
     }
 }

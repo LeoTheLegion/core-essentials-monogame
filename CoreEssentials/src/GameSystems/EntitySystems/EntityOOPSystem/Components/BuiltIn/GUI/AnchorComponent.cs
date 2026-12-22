@@ -1,4 +1,3 @@
-using CoreEssentials.GUI;
 using Microsoft.Xna.Framework;
 
 namespace CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components.BuiltIn;
@@ -43,10 +42,10 @@ public enum AnchorPreset
 ///
 /// The anchor rectangle depends on the space of the nearest canvas:
 /// <list type="bullet">
-/// <item>Screen-space canvas — the GUI viewport (<c>GUIManager.Width/Height</c>), so HUD
-/// elements survive window resizes.</item>
-/// <item>World-space canvas — the canvas's own <c>Width/Height</c> (falling back to the GUI
-/// viewport when unset), positioned relative to the canvas entity in world coordinates, so
+/// <item>Screen-space canvas — the game's <c>RenderResolution</c> (via
+/// <see cref="CanvasComponent.GetCanvasSize"/>), so HUD elements survive window resizes.</item>
+/// <item>World-space canvas — the canvas's own <c>Width/Height</c> (falling back to the
+/// render resolution when unset), positioned relative to the canvas entity in world coordinates, so
 /// anchored widgets can live inside a panel that moves around the world.</item>
 /// </list>
 ///
@@ -142,25 +141,14 @@ public class AnchorComponent : EntityComponent
         if (canvasComponent?.Owner == null)
             return;
 
-        Vector2 resolved;
-        if (canvasComponent.IsScreenSpace)
-        {
-            // Screen space: resolve against the GUI viewport. The canvas entity itself is
-            // expected to sit at the origin, so no extra offset is needed.
-            var rect = new Rectangle(0, 0, GUIManager.Width, GUIManager.Height);
-            resolved = ResolvePosition(_anchor, _offset, rect);
-        }
-        else
-        {
-            // World space: resolve against the canvas's own size in world units. For a child of
-            // the canvas entity the canvas-relative position is exactly its LocalPosition, so
-            // the widget stays pinned inside the panel while it moves around the world — the
-            // same convention widget components use (Owner.Position - canvasEntity.Position).
-            var width = canvasComponent.Canvas.Width > 0 ? canvasComponent.Canvas.Width : GUIManager.Width;
-            var height = canvasComponent.Canvas.Height > 0 ? canvasComponent.Canvas.Height : GUIManager.Height;
-            var rect = new Rectangle(0, 0, (int)width, (int)height);
-            resolved = ResolvePosition(_anchor, _offset, rect);
-        }
+        // Resolve against the canvas rect: the game viewport for screen-space canvases
+        // (falling back to the canvas's own size when set), or the canvas's own size
+        // in world units otherwise. For a child of the canvas entity the canvas-relative
+        // position is exactly its LocalPosition, so the widget stays pinned inside the
+        // panel while it moves around the world.
+        var (width, height) = canvasComponent.GetCanvasSize();
+        var rect = new Rectangle(0, 0, (int)width, (int)height);
+        var resolved = ResolvePosition(_anchor, _offset, rect) - AnchorAlignmentOffset();
 
         // Parented entities expose their position through LocalPosition (see Entity.Position),
         // so drive that one; root entities use the plain position field.
@@ -168,6 +156,37 @@ public class AnchorComponent : EntityComponent
             Owner.LocalPosition = resolved;
         else
             Owner.Position = resolved;
+    }
+
+    /// <summary>
+    /// The shift applied to the resolved anchor point so the entity's content — not its
+    /// top-left corner — sits on the anchor. The preset IS the alignment declaration: the
+    /// normalized anchor point doubles as the content pivot fraction (0 = left/top,
+    /// 0.5 = center, 1 = right/bottom), so a TopCenter anchor centers the content on the
+    /// anchor point. Uses the sibling GUI component's rendered size (label text or button
+    /// plate). Zero when the owner has no GUI component or the content has no measured
+    /// size yet (e.g. font not resolved on the first frame).
+    /// </summary>
+    private Vector2 AnchorAlignmentOffset()
+    {
+        if (Owner == null)
+            return Vector2.Zero;
+
+        // Scan by type hierarchy (components are registered under their concrete type,
+        // so an exact-type GetComponent would miss subclasses).
+        Vector2 size = Vector2.Zero;
+        foreach (var component in Owner.Components)
+        {
+            if (component is LabelComponent label)
+                size = new Vector2(label.Width, label.Height);
+            else if (component is ButtonComponent button)
+                size = button.BackgroundSize * button.Scale;
+        }
+
+        if (size == Vector2.Zero)
+            return Vector2.Zero;
+
+        return new Vector2(size.X * _anchor.X, size.Y * _anchor.Y);
     }
 
     /// <summary>

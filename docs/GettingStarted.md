@@ -405,13 +405,13 @@ The playground supports command-line arguments for launching a specific data-dri
 
 ```bash
 # Launch a specific scene (defaults to HomeScene.xml) and let it run until you close it
-dotnet run --project CoreEssentials.Playground -- --scene CharacterScene.xml
+dotnet run --project CoreEssentials.Playground.Desktop -- --scene CharacterScene.xml
 
 # Close the game automatically after 5 seconds of runtime
-dotnet run --project CoreEssentials.Playground -- --scene PhysicsEntityScene.xml --run-for 5
+dotnet run --project CoreEssentials.Playground.Desktop -- --scene PhysicsEntityScene.xml --run-for 5
 
 # Keep background audio playing even if the window loses focus (for unattended runs)
-dotnet run --project CoreEssentials.Playground -- --scene CharacterScene.xml --run-for 8 --no-focus-pause
+dotnet run --project CoreEssentials.Playground.Desktop -- --scene CharacterScene.xml --run-for 8 --no-focus-pause
 ```
 
 | Argument | Required | Description |
@@ -429,7 +429,7 @@ To exercise **every registered** data-driven scene at once, use the runner scrip
 ./scripts/run-all-scenes.ps1 -Seconds 8     # run each registered scene for 8 seconds
 ```
 
-The scene list comes from your **scene manifest** (`scenes.xml`, the `<GameScenes>` entries in order) — the same authoritative list the core enforces. A missing manifest aborts the harness, and any `Content/*.xml` whose root is `<Scene>` but which is *not* registered anywhere in the manifest is surfaced as a warning (and skipped). The script builds the playground, launches each scene with a fixed `--run-for`, and prints a per-scene PASS/FAIL summary (a scene passes when its process exits cleanly). Exit code is non-zero if any scene fails to launch.
+The scene list comes from your **scene manifest** (`scenes.xml`, the `<GameScenes>` entries in order) — the same authoritative list the core enforces. A missing manifest aborts the harness, and any `Content/*.xml` whose root is `<Scene>` but which is *not* registered anywhere in the manifest is surfaced as a warning (and skipped). The script builds the desktop playground (CoreEssentials.Playground.Desktop), launches each scene with a fixed `--run-for`, and prints a per-scene PASS/FAIL summary (a scene passes when its process exits cleanly). Exit code is non-zero if any scene fails to launch.
 
 ## Next Steps
 
@@ -441,7 +441,7 @@ The scene list comes from your **scene manifest** (`scenes.xml`, the `<GameScene
 
 ## Learn from Playground Examples
 
-The CoreEssentials.Playground project contains several example scenes:
+The shared CoreEssentials.Playground library holds the example scenes and components, and CoreEssentials.Playground.Desktop is the desktop head that runs them (Web head: CoreEssentials.Playground.Web).
 
 - **CharacterScene**: Demonstrates sprite animation and audio management
 - **PhysicsEntityScene**: Shows physics interactions with dynamic bodies

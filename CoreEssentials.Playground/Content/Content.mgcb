@@ -31,7 +31,7 @@
 /processorParam:TextureFormat=Color
 /build:Sprites/ButtonPlate.png
 
-#begin Sprites/Ball.png
+#begin Sprites/ball.png
 /importer:TextureImporter
 /processor:TextureProcessor
 /processorParam:ColorKeyColor=255,0,255,255
@@ -41,7 +41,7 @@
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:MakeSquare=False
 /processorParam:TextureFormat=Color
-/build:Sprites/Ball.png
+/build:Sprites/ball.png
 
 #begin Templates/BallTemplate.xml
 /copy:Templates/BallTemplate.xml
@@ -53,8 +53,25 @@
 /processorParam:TextureFormat=Compressed
 /build:Fonts/base.spritefont
 
+#begin Fonts/ComicMono.spritefont
+/importer:FontDescriptionImporter
+/processor:FontDescriptionProcessor
+/processorParam:PremultiplyAlpha=True
+/processorParam:TextureFormat=Compressed
+/build:Fonts/ComicMono.spritefont
+
+#begin Fonts/ComicMonoSmall.spritefont
+/importer:FontDescriptionImporter
+/processor:FontDescriptionProcessor
+/processorParam:PremultiplyAlpha=True
+/processorParam:TextureFormat=Compressed
+/build:Fonts/ComicMonoSmall.spritefont
+
 #begin Fonts/ComicMono.ttf
 /copy:Fonts/ComicMono.ttf
+
+#begin Fonts/base.ttf
+/copy:Fonts/base.ttf
 
 #begin DiagnosticsFont.spritefont
 /importer:FontDescriptionImporter
@@ -107,6 +124,9 @@
 
 #begin Config/PhysicsConfig.xml
 /copy:Config/PhysicsConfig.xml
+
+#begin Config/RenderConfig.xml
+/copy:Config/RenderConfig.xml
 
 #begin Scenes/PhysicsEntityScene.xml
 /copy:Scenes/PhysicsEntityScene.xml
@@ -164,9 +184,6 @@
 
 #begin Scenes/HomeScene.xml
 /copy:Scenes/HomeScene.xml
-
-#begin layout/main.xml
-/copy:layout/main.xml
 
 #begin Audio/song1_sound.xml
 /copy:Audio/song1_sound.xml

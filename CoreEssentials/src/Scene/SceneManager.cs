@@ -540,6 +540,9 @@ public class SceneManager
 
         // Unload the loading screen before swapping so its canvas detaches from the global GUI and stops
         // rendering on top of the new scene (a per-scene screen is re-resolved on the next transition).
+        // Carry persistent entities out of the loading screen first — the loading screen is the
+        // declaration site for the nav singleton, so it must survive into the target scene.
+        CarryPersistentEntities(loadingScreen);
         Console.WriteLine("Unloading loading screen");
         loadingScreen.Unload();
 
@@ -639,6 +642,18 @@ public class SceneManager
     }
 
     /// <summary>
+    /// Draws the current scene's screen-space GUI. Kept separate from <see cref="Draw"/> so the
+    /// game loop can run it after the render pipeline's post passes — full-screen overlays dim
+    /// the world but never the HUD. No-op when no scene is loaded.
+    /// </summary>
+    /// <param name="spriteBatch">The SpriteBatch used to draw the GUI.</param>
+    /// <param name="transform">Optional transform mapping logical GUI coordinates to the backbuffer.</param>
+    public void DrawScreenSpaceGui(SpriteBatch spriteBatch, Matrix? transform = null)
+    {
+        _currentScene?.DrawScreenSpaceGui(spriteBatch, transform);
+    }
+
+    /// <summary>
     /// Detaches every top-level entity tagged <c>persist</c> from the scene being left and stages it in
     /// <see cref="_carriedEntities"/> so it can be re-adopted into the incoming scene. The entities are not
     /// destroyed — their state (e.g. a looping audio instance, which lives in the global AudioManager) is
@@ -663,7 +678,26 @@ public class SceneManager
         foreach (var root in roots)
         {
             root.GetEntitySystem()?.DetachEntity(root);
-            _carriedEntities.Add(root);
+
+            // A fresh instance can supersede a previously staged one: every transition
+            // reloads the loading screen, which re-creates the nav singleton under the
+            // same Id. Without this dedup the staged list grows by one copy per
+            // transition and every adopted copy fires its buttons. Drop (and destroy)
+            // any staged root with the same Id so only the newest instance is adopted.
+            if (!string.IsNullOrEmpty(root.Id))
+            {
+                for (int i = _carriedEntities.Count - 1; i >= 0; i--)
+                {
+                    if (_carriedEntities[i].Id == root.Id)
+                    {
+                        _carriedEntities[i].Destroy();
+                        _carriedEntities.RemoveAt(i);
+                    }
+                }
+            }
+
+            if (!_carriedEntities.Contains(root))
+                _carriedEntities.Add(root);
         }
     }
 

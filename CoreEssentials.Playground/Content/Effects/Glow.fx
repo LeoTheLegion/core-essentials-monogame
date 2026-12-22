@@ -17,7 +17,8 @@ float4x4 Projection;
 // time by a tween in PulsingGlowComponent so the glow visibly pulses weaker/stronger.
 float GlowStrength;
 
-sampler GlowTex;
+Texture2D GlowTex;
+SamplerState GlowSampler : register(s0);
 
 struct VSInput
 {
@@ -28,7 +29,7 @@ struct VSInput
 
 struct VSOutput
 {
-    float4 Position : POSITION;
+    float4 Position : SV_Position;
     float4 Color : COLOR;
     float2 UV : TEXCOORD0;
 };
@@ -43,9 +44,9 @@ VSOutput MainVS(VSInput input)
     return output;
 }
 
-float4 MainPS(VSOutput input) : COLOR
+float4 MainPS(VSOutput input) : SV_Target0
 {
-    float4 tex = tex2D(GlowTex, input.UV);
+    float4 tex = GlowTex.Sample(GlowSampler, input.UV);
 
     // The sprite texture is premultiplied-alpha. Gate the final color by the source alpha so fully
     // transparent pixels stay exactly (0,0,0,0) — otherwise a constant glow term would bleed a faint
@@ -72,7 +73,12 @@ technique GlowTechnique
 {
     pass GlowPass
     {
+#if defined(SM4)
         VertexShader = compile vs_4_0_level_9_1 MainVS();
         PixelShader = compile ps_4_0_level_9_1 MainPS();
+#else
+        VertexShader = compile vs_3_0 MainVS();
+        PixelShader = compile ps_3_0 MainPS();
+#endif
     }
 }

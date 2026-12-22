@@ -68,6 +68,7 @@
                                 <Property Name="Text" Value="Camera Controls:&#10;WASD: Move Camera&#10;Q/E: Zoom In/Out&#10;R: Reset Camera&#10;F: Follow Player (OFF)&#10;Arrow Keys: Move Player" />
                                 <Property Name="Color" Value="White" />
                                 <Property Name="Alignment" Value="Left" />
+                                <Property Name="IsScreenSpace" Value="true" />
                             </Properties>
                         </Component>
                     </Components>

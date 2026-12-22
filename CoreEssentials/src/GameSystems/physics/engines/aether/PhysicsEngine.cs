@@ -141,79 +141,91 @@ public class PhysicsEngine : GameSystem, IFixedUpdateGameSystem, IPhysicsWorld
         if (_disposed)
             return true;
 
-        var fixtureA = contact.FixtureA;
-        var fixtureB = contact.FixtureB;
-
-        // Resolve owner bodies for each fixture.
-        if (!_physicsBodies.TryGetValue(fixtureA.Body, out var bodyA))
-            return true;
-        if (!_physicsBodies.TryGetValue(fixtureB.Body, out var bodyB))
+        // Resolve owner bodies for each fixture; bail out if either wrapper is not alive.
+        if (!TryResolveBodies(contact, out var pbA, out var pbB, out var bodyA, out var bodyB))
             return true;
 
-        // Both wrappers must still be alive (body not disposed).
-        if (bodyA is not PhysicsBody pbA || bodyB is not PhysicsBody pbB)
-            return true;
-        if (pbA._body == null || pbB._body == null)
-            return true;
+        // Notify both participants regardless of the first result (matches historical
+        // behavior: every body/collider gets the event; any rejection rejects the contact).
+        bool rejectA = pbA.RaiseOnCollision(bodyB);
+        bool rejectB = pbB.RaiseOnCollision(bodyA);
+        bool rejected = rejectA || rejectB || RaiseColliderCollision(pbA, pbB, contact.FixtureA, contact.FixtureB);
 
-        // Resolve fixtures to colliders.
-        var colliderA = GetColliderFor(pbA, fixtureA);
-        var colliderB = GetColliderFor(pbB, fixtureB);
-
-        // Notify both bodies of the collision and collect rejection results.
-        bool rejectBodyA = pbA.RaiseOnCollision(bodyB);
-        bool rejectBodyB = pbB.RaiseOnCollision(bodyA);
-
-        // Notify colliders if we could resolve them (both must exist for collider events).
-        bool rejectCollider = false;
-        if (colliderA != null && colliderB != null)
+        // If any handler (body or collider) rejected, disable the contact.
+        if (rejected)
         {
-            var concreteA = colliderA as Collider;
-            var concreteB = colliderB as Collider;
-            if (concreteA != null && concreteB != null)
-            {
-                bool rejectA = concreteA.RaiseOnCollision(concreteB);
-                bool rejectB = concreteB.RaiseOnCollision(concreteA);
-                rejectCollider = rejectA || rejectB;
-            }
+            contact.Enabled = false;
+        }
+        else
+        {
+            // Track the active contact so GetActiveContacts() can report colliding body pairs.
+            AddActiveContact(bodyA, bodyB);
         }
 
-        // If any handler (body or collider) returned false, disable the contact to reject it.
-        bool rejected = rejectBodyA || rejectBodyB || rejectCollider;
-        if (rejected)
-            contact.Enabled = false;
-
-        // Track the active contact so GetActiveContacts() can report colliding body pairs.
-        if (!rejected)
-            AddActiveContact(bodyA, bodyB);
-
-        // Return true to keep the contact (Aether will destroy it ourselves if rejected).
+        // Return true to keep the contact (we disable it ourselves if rejected).
         return true;
+    }
+
+    /// <summary>
+    /// Resolves the Aether contact's two fixtures to their live <see cref="PhysicsBody"/> wrappers.
+    /// All out parameters are non-null when this returns true.
+    /// </summary>
+    /// <returns>False if either fixture's owner body is missing or disposed.</returns>
+    private bool TryResolveBodies(Contact contact, out PhysicsBody pbA, out PhysicsBody pbB, out IPhysicsBody bodyA, out IPhysicsBody bodyB)
+    {
+        pbA = null!;
+        pbB = null!;
+        bodyA = null!;
+        bodyB = null!;
+
+        if (!_physicsBodies.TryGetValue(contact.FixtureA.Body, out var a))
+            return false;
+        if (!_physicsBodies.TryGetValue(contact.FixtureB.Body, out var b))
+            return false;
+        if (a is not PhysicsBody aBody || b is not PhysicsBody bBody)
+            return false;
+        if (aBody._body == null || bBody._body == null)
+            return false;
+
+        pbA = aBody;
+        pbB = bBody;
+        bodyA = a;
+        bodyB = b;
+        return true;
+    }
+
+    /// <summary>
+    /// Raises collision handlers on both bodies' concrete colliders.
+    /// </summary>
+    /// <returns>True if any collider handler rejected the collision; false when colliders could not be resolved or all handlers allowed it.</returns>
+    private bool RaiseColliderCollision(PhysicsBody pbA, PhysicsBody pbB,
+        nkast.Aether.Physics2D.Dynamics.Fixture fixtureA, nkast.Aether.Physics2D.Dynamics.Fixture fixtureB)
+    {
+        if (GetColliderFor(pbA, fixtureA) is not Collider concreteA || GetColliderFor(pbB, fixtureB) is not Collider concreteB)
+            return false;
+
+        // Both handlers run regardless of the first result (matches historical behavior:
+        // every participant gets the notification; any rejection rejects the contact).
+        bool rejectA = concreteA.RaiseOnCollision(concreteB);
+        bool rejectB = concreteB.RaiseOnCollision(concreteA);
+        return rejectA || rejectB;
     }
 
     private void OnWorldEndContact(Contact contact)
     {
         if (_disposed) return;
 
-        var fixtureA = contact.FixtureA;
-        var fixtureB = contact.FixtureB;
-
-        // Resolve owner bodies for each fixture.
-        if (!_physicsBodies.TryGetValue(fixtureA.Body, out var bodyA)) return;
-        if (!_physicsBodies.TryGetValue(fixtureB.Body, out var bodyB)) return;
-
-        // Both wrappers must still be alive.
-        if (bodyA is not PhysicsBody pbA || bodyB is not PhysicsBody pbB) return;
-        if (pbA._body == null || pbB._body == null) return;
+        // Resolve owner bodies for each fixture; bail out if either wrapper is not alive.
+        if (!TryResolveBodies(contact, out var pbA, out var pbB, out var bodyA, out var bodyB))
+            return;
 
         // Notify both bodies of the separation.
         pbA.RaiseOnSeparation(bodyB);
         pbB.RaiseOnSeparation(bodyA);
 
         // Resolve fixtures to colliders and notify per-collider events.
-        var concreteColliderA = GetColliderFor(pbA, fixtureA) as Collider;
-        var concreteColliderB = GetColliderFor(pbB, fixtureB) as Collider;
-        if (concreteColliderA != null && concreteColliderB != null)
+        if (GetColliderFor(pbA, contact.FixtureA) is Collider concreteColliderA
+            && GetColliderFor(pbB, contact.FixtureB) is Collider concreteColliderB)
         {
             concreteColliderA.RaiseOnSeparation(concreteColliderB);
             concreteColliderB.RaiseOnSeparation(concreteColliderA);
@@ -275,11 +287,13 @@ public class PhysicsEngine : GameSystem, IFixedUpdateGameSystem, IPhysicsWorld
 
     private void RemoveContactsForBody(IPhysicsBody body)
     {
-        foreach (var key in _activeContacts.Keys.ToList())
-        {
-            if (ReferenceEquals(key.A, body) || ReferenceEquals(key.B, body))
-                _activeContacts.Remove(key);
-        }
+        // Snapshot of keys first: removing entries during enumeration is not allowed.
+        var keysToRemove = _activeContacts.Keys
+            .Where(key => ReferenceEquals(key.A, body) || ReferenceEquals(key.B, body))
+            .ToList();
+
+        foreach (var key in keysToRemove)
+            _activeContacts.Remove(key);
     }
 
     /// <summary>
@@ -412,8 +426,19 @@ public class PhysicsEngine : GameSystem, IFixedUpdateGameSystem, IPhysicsWorld
         if (body is null) return;
 
         var pb = body as PhysicsBody;
-        var aetherBody = pb?._body;
+        if (pb is null) return;
+        var aetherBody = pb._body;
         if (aetherBody == null) return;
+
+        // Teardown safety: Scene.Unload disposes game systems in registration order,
+        // so this engine may already be disposed (world cleared) when a lingering
+        // component's OnDetach reaches us. Removing fixtures from a cleared world
+        // throws a NullReferenceException inside Aether, so bail out instead.
+        if (_disposed || !_physicsBodies.ContainsKey(aetherBody))
+        {
+            pb._body = null;
+            return;
+        }
 
         // Remove all fixtures.
         foreach (var fixture in aetherBody.FixtureList.ToArray())
@@ -424,13 +449,13 @@ public class PhysicsEngine : GameSystem, IFixedUpdateGameSystem, IPhysicsWorld
         // Drop any tracked active contacts involving this body.
         RemoveContactsForBody(body);
 
+        pb._body = null;
+
         // Disable and reset — keep body in world so it can be re-enabled from the pool.
         // This is the same pattern as the old WorldPool.cs: disabled bodies are not simulated.
         aetherBody.Enabled = false;
         aetherBody.ResetDynamics();
         _bodyPool.Enqueue(aetherBody);
-
-        pb!._body = null;
     }
 
     #endregion

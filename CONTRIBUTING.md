@@ -5,7 +5,7 @@ Thank you for your interest in contributing to CoreEssentials-MonoGame! This doc
 ## Development Setup
 
 ### Prerequisites
-- .NET 8.0 SDK or later
+- .NET 10.0 SDK (see `global.json`)
 - Git
 - A code editor (Visual Studio, VS Code, or Rider recommended)
 

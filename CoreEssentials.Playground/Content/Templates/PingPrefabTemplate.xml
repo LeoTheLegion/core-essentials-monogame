@@ -3,6 +3,7 @@
         <Component Type="PingReceiverComponent">
             <Properties>
                 <Property Name="Label" Value="prefab" />
+                <Property Name="IsScreenSpace" Value="true" />
             </Properties>
         </Component>
     </Components>

@@ -10,9 +10,9 @@
 
         Anchors are normalized screen points: (0,0) = top-left, (1,1) = bottom-right.
 
-        The title and both buttons render in the custom ComicMono.ttf typeface via each widget's
-        FontAsset/FontSize — loaded as raw bytes from Content/Fonts by GuiFontLoader (not through the
-        content pipeline). Labels without a FontAsset keep the engine default font.
+        The title and both buttons render in the custom Comic Mono typeface via each widget's
+        FontAsset (Fonts/ComicMono, built from ComicMono.ttf by the content pipeline). Labels
+        without a FontAsset draw nothing.
 
         Button backgrounds: "Add 10" sets BackgroundTint to draw a solid box; "Reset" leaves it null
         (the transparent default) so only its text is drawn — a side-by-side of both modes.
@@ -60,8 +60,9 @@
                                             Value="CORE ESSENTIALS — ANCHORED GUI DEMO" />
                                         <Property Name="TextColor" Value="White" />
                                         <Property Name="Scale" Value="2,2" />
-                                        <Property Name="FontAsset" Value="Fonts/ComicMono.ttf" />
-                                        <Property Name="FontSize" Value="24" />
+                                        <Property Name="FontAsset" Value="Fonts/ComicMono" />
+                                        <!-- Anchor drives the alignment point: center the text on the TopCenter anchor. -->
+                                        <Property Name="HorizontalAlignment" Value="Center" />
                                     </Properties>
                                 </Component>
                             </Components>
@@ -122,8 +123,7 @@
                                 <Component Type="ButtonComponent">
                                     <Properties>
                                         <Property Name="Text" Value="Add 10" />
-                                        <Property Name="FontAsset" Value="Fonts/ComicMono.ttf" />
-                                        <Property Name="FontSize" Value="18" />
+                                        <Property Name="FontAsset" Value="Fonts/ComicMonoSmall" />
                                         <Property Name="BackgroundTint" Value="CornflowerBlue" />
                                     </Properties>
                                 </Component>
@@ -145,8 +145,7 @@
                                 <Component Type="ButtonComponent">
                                     <Properties>
                                         <Property Name="Text" Value="Reset" />
-                                        <Property Name="FontAsset" Value="Fonts/ComicMono.ttf" />
-                                        <Property Name="FontSize" Value="18" />
+                                        <Property Name="FontAsset" Value="Fonts/ComicMonoSmall" />
                                         <!-- Themed background: a sprite plate stretched to fill the button,
                          tinted by BackgroundColor. The sprite wins over any BackgroundTint. -->
                                         <Property Name="BackgroundAsset" Value="Sprites/button_plate.xml" />
@@ -172,8 +171,16 @@
                         <Component Type="CanvasComponent">
                             <Properties>
                                 <Property Name="IsScreenSpace" Value="false" />
-                                <Property Name="Width" Value="320" />
+                                <Property Name="Width" Value="380" />
                                 <Property Name="Height" Value="200" />
+                            </Properties>
+                        </Component>
+                        <!-- Visible panel backing so the world-space layout is obvious against the black background. -->
+                        <Component Type="PanelComponent">
+                            <Properties>
+                                <Property Name="Width" Value="380" />
+                                <Property Name="Height" Value="200" />
+                                <Property Name="BackgroundTint" Value="DarkSlateGray" />
                             </Properties>
                         </Component>
                     </Components>

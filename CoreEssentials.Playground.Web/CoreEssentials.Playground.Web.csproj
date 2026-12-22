@@ -1,0 +1,66 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <!-- Web (WebGL2) deployment head for the shared CoreEssentials.Playground
+       library. Builds the shared Content for WebGL2 via the MonoGame content
+       builder task (preview), which copies built assets into wwwroot/Content
+       as static web assets. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RuntimeIdentifier>browser-wasm</RuntimeIdentifier>
+    <WasmBuildNative>true</WasmBuildNative>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <MonoGamePlatform>WebGL2</MonoGamePlatform>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>CoreEssentials.Playground.Web</RootNamespace>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <RunAOTCompilation>true</RunAOTCompilation>
+  </PropertyGroup>
+
+  <!-- MonoGame 3.8.7-preview.1 WebGL2 runtime + content builder. The official
+       packages are not yet published to nuget.org; these versions come from the
+       local feed at C:\repo\local-nuget (built from C:\repo\MonoGame @ v3.8.7-preview.1).
+       See docs/WebGL2.md. -->
+  <ItemGroup>
+    <PackageReference Include="MonoGame.Framework.Native" Version="3.8.3.1" />
+    <PackageReference Include="MonoGame.Runtime.Browser.WebGL2" Version="3.8.3.1" />
+    <PackageReference Include="MonoGame.Content.Builder.Task" Version="3.8.3.1" />
+  </ItemGroup>
+
+  <!-- The preview ships no dotnet-mgcb tool manifest; drive the built mgcb DLL
+       directly. The task passes /platform:$(MonoGamePlatform) on the command
+       line, which overrides the /platform in Content.mgcb. -->
+  <PropertyGroup>
+    <AutoRestoreMGCBTool>false</AutoRestoreMGCBTool>
+    <MGCBCommand>"C:\repo\MonoGame\Artifacts\MonoGame.Content.Builder\Release\mgcb.dll"</MGCBCommand>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CoreEssentials.Playground\CoreEssentials.Playground.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Build the shared Playground Content sources for this platform. The
+         content builder task copies built assets into wwwroot/Content/ for
+         WebGL2 (see MonoGame.Content.Builder.Task.targets). -->
+    <MonoGameContentReference Include="..\CoreEssentials.Playground\Content\Content.mgcb">
+      <OutputFolder>Content</OutputFolder>
+      <ContentFolder>Content</ContentFolder>
+    </MonoGameContentReference>
+  </ItemGroup>
+
+  <!-- Trimming roots for CoreEssentials' reflection-based asset/component
+       activation. See TrimInfo.xml. -->
+  <ItemGroup>
+    <TrimmerRootDescriptor Include="$(MSBuildProjectDirectory)\TrimInfo.xml" />
+  </ItemGroup>
+
+  <!-- Web content lives under wwwroot/Content. The SDK.WebAssembly default
+       glob already includes wwwroot/** as Content, so these publish as static
+       web assets; the MonoGame.Runtime.Browser.WebGL2 targets generate
+       _monogame/content-manifest.txt for them and the host stages them into
+       the Emscripten MEMFS (so ContentManager and File.ReadAllText under
+       AppContext.BaseDirectory work as on desktop). -->
+</Project>

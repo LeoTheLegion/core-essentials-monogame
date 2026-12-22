@@ -1,11 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">  <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>CoreEssentials</RootNamespace>
     <PackageId>CoreEssentials-MonoGame</PackageId>
-    <Version>0.22.0</Version>
+    <Version>0.23.0</Version>
     <Authors>Michael Mena</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Company>LeoTheLegion</Company>
     <PackageDescription>A jump start for monogame dev</PackageDescription>
     <RepositoryUrl>https://github.com/LeoTheLegion/core-essentials-monogame</RepositoryUrl>
@@ -21,27 +22,22 @@
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="FontStashSharp.MonoGame" Version="1.6.2" />
     <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.2.1105">
       <PrivateAssets>All</PrivateAssets>
     </PackageReference>
     <PackageReference Include="Aether.Physics2D.Diagnostics.MG" Version="2.1.1" />
     <PackageReference Include="Aether.Physics2D.MG" Version="2.1.1" />
     <PackageReference Include="MonoGame.Extended" Version="4.0.2" />
-    <PackageReference Include="Myra" Version="1.5.5" />
-    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="8.0.0" PrivateAssets="All" />
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.102" PrivateAssets="All" />
+    <PackageReference Include="Microsoft.Build.Tasks.Git" Version="11.0.100-rc.3.26522.148" PrivateAssets="All" />
   </ItemGroup>  <ItemGroup>
     <Folder Include="src\Coroutines\" />
   </ItemGroup>
 
-  <!-- Embedded resources shipped inside the NuGet DLL -->
-  <ItemGroup>
-    <EmbeddedResource Include="Content\StickyLogLayout.xml">
-      <LogicalName>CoreEssentials.Content.StickyLogLayout.xml</LogicalName>
-    </EmbeddedResource>
-  </ItemGroup>
-
   <ItemGroup>
     <None Include="..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\LICENSE" Pack="true" PackagePath="\" />
   </ItemGroup>
 
   <Target Name="CoreEssentials_Tests" DependsOnTargets="Build">

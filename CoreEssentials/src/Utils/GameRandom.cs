@@ -9,27 +9,33 @@ namespace CoreEssentials.Utils;
 /// </summary>
 public static class GameRandom
 {
-    private static readonly Random _random = new Random();
+    // ThreadStatic so concurrent game threads each get an independent
+    // sequence; System.Random is not thread-safe and a shared instance can
+    // corrupt its state under parallel access.
+    [ThreadStatic]
+    private static Random? _random;
+
+    private static Random Random => _random ??= new Random();
 
     /// <summary>
     /// Returns a non-negative random integer.
     /// </summary>
-    public static int Next() => _random.Next();
+    public static int Next() => Random.Next();
 
     /// <summary>
     /// Returns a non-negative random integer less than <paramref name="maxValue"/>.
     /// </summary>
-    public static int Next(int maxValue) => _random.Next(maxValue);
+    public static int Next(int maxValue) => Random.Next(maxValue);
 
     /// <summary>
     /// Returns a random integer in the range [<paramref name="minValue"/>, <paramref name="maxValue"/>).
     /// </summary>
-    public static int Next(int minValue, int maxValue) => _random.Next(minValue, maxValue);
+    public static int Next(int minValue, int maxValue) => Random.Next(minValue, maxValue);
 
     /// <summary>
     /// Returns a random float between 0.0 and 1.0.
     /// </summary>
-    public static float NextFloat() => (float)_random.NextDouble();
+    public static float NextFloat() => (float)Random.NextDouble();
 
     /// <summary>
     /// Returns a random float in the range [<paramref name="minValue"/>, <paramref name="maxValue"/>).
@@ -39,7 +45,7 @@ public static class GameRandom
     /// <summary>
     /// Returns a random boolean with 50% chance of being true.
     /// </summary>
-    public static bool NextBool() => _random.Next(2) == 1;
+    public static bool NextBool() => Random.Next(2) == 1;
 
     /// <summary>
     /// Returns a random boolean with the given probability of being true (0.0 to 1.0).
@@ -47,9 +53,9 @@ public static class GameRandom
     public static bool NextBool(float probability) => NextFloat() < probability;
 
     /// <summary>
-    /// Selects a random element from an array.
+    /// Selects a random element from an array. A null or empty array returns the default value.
     /// </summary>
-    public static T? Pick<T>(T[] items)
+    public static T? Pick<T>(T[]? items)
     {
         if (items == null || items.Length == 0) return default;
         return items[Next(items.Length)];

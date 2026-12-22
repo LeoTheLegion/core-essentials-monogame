@@ -329,16 +329,42 @@ public abstract class Scene
     }
 
     /// <summary>
+    /// Draws the scene's screen-space GUI (entities under a screen-space
+    /// <see cref="CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components.BuiltIn.CanvasComponent"/>)
+    /// in its own identity-matrix batch. Kept separate from <see cref="Draw"/> so the game loop
+    /// can run it after the render pipeline's post passes — full-screen overlays dim the world
+    /// but never the HUD. No-op when the scene isn't loaded or has no entity system.
+    /// </summary>
+    /// <param name="spriteBatch">The SpriteBatch used to draw the GUI.</param>
+    /// <param name="transform">Optional transform mapping logical GUI coordinates to the backbuffer.</param>
+    public void DrawScreenSpaceGui(SpriteBatch spriteBatch, Matrix? transform = null)
+    {
+        if (!IsLoaded)
+            return;
+
+        foreach (var system in _gameSystems.Values)
+        {
+            if (system is EntitySystem entitySystem)
+                entitySystem.DrawScreenSpaceGui(spriteBatch, transform);
+        }
+    }
+
+    /// <summary>
     /// Unloads the scene and performs any necessary cleanup.
     /// This method should be called when the scene is unloaded by the SceneManager.
     /// </summary>
     /// <remarks>This method is called when the scene is unloaded by the SceneManager.</remarks>
     public virtual void Unload()
     {
-        // Unload all game systems and perform any necessary cleanup
-        foreach (var system in _gameSystems.Values)
+        // Unload all game systems and perform any necessary cleanup, in REVERSE
+        // registration order: teardown mirrors setup. EntitySystem (which destroys
+        // entities and lets their components clean up against the physics world)
+        // must run before PhysicsEngine (which clears the world) — disposing in
+        // registration order crashed RigidbodyComponent.OnDetach on a cleared world.
+        var systems = _gameSystems.Values.ToList();
+        for (int i = systems.Count - 1; i >= 0; i--)
         {
-            if (system is IDisposable disposableSystem)
+            if (systems[i] is IDisposable disposableSystem)
             {
                 disposableSystem.Dispose();
             }

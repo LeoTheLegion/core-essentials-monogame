@@ -134,7 +134,7 @@ namespace CoreEssentials.Tests.Asset
             sprite.TestSpriteSheet = new FakeSpriteSheet();
             sprite.TestFrames = new[] { 0 };
 
-            Assert.Throws<IndexOutOfRangeException>(
+            Assert.Throws<ArgumentOutOfRangeException>(
                 () => sprite.DrawFrame(null!, Vector2.Zero, 1, Color.White));
         }
 

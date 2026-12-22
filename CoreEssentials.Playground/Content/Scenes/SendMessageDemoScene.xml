@@ -31,6 +31,7 @@
                         <Component Type="PingReceiverComponent">
                             <Properties>
                                 <Property Name="Label" Value="root receiver" />
+                                <Property Name="IsScreenSpace" Value="true" />
                             </Properties>
                         </Component>
                     </Components>
@@ -39,7 +40,7 @@
                 <!-- Nested receiver: child in a separate subtree, proving scene-wide multi-cast
                 crosses hierarchy. -->
                 <EntityDefinition Type="GameObjectEntity" Id="nestedParent">
-                    <Position X="720" Y="300" />
+                    <Position X="480" Y="200" />
                     <Children>
                         <EntityDefinition Type="GameObjectEntity" Id="nestedReceiver">
                             <Position X="80" Y="0" />
@@ -47,6 +48,7 @@
                                 <Component Type="PingReceiverComponent">
                                     <Properties>
                                         <Property Name="Label" Value="nested receiver (child)" />
+                                        <Property Name="IsScreenSpace" Value="true" />
                                     </Properties>
                                 </Component>
                             </Components>
@@ -63,6 +65,7 @@
                                 <Property Name="Label"
                                     Value="Space: broadcast OnPing | P: prefab spawn | B: typed spawn | D: destroy last | Esc: back" />
                                 <Property Name="Color" Value="White" />
+                                <Property Name="IsScreenSpace" Value="true" />
                             </Properties>
                         </Component>
                     </Components>

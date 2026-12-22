@@ -354,6 +354,23 @@ public class PhysicsEngineTests : IDisposable
         engine.Dispose();
     }
 
+    [Fact]
+    public void Destroy_AfterEngineDisposed_DoesNotThrow()
+    {
+        // Scene.Unload used to dispose PhysicsEngine (world cleared) before the
+        // EntitySystem destroyed entities, so RigidbodyComponent.OnDetach reached
+        // Destroy on a cleared world and Aether's Body.Remove NRE'd. Destroy must
+        // be a safe no-op once the engine is disposed.
+        var engine = new PhysicsEngine(Vector2.Zero);
+        var body = engine.CreateDynamic(new Vector2(50, 50));
+        _ = body.CreateCircleCollider(radius: 1f);
+        engine.Dispose();
+
+        Exception ex = Record.Exception(() => engine.Destroy(body));
+
+        Assert.Null(ex);
+    }
+
     #endregion
 
     #region Time Step Tests

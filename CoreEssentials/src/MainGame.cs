@@ -1,6 +1,5 @@
 ﻿using CoreEssentials.Assets;
 using CoreEssentials.Debugging;
-using CoreEssentials.GUI;
 using CoreEssentials.Inputs;
 using CoreEssentials.GameSystems;
 using Microsoft.Xna.Framework;
@@ -40,6 +39,8 @@ namespace CoreEssentials
         /// </summary>
         private float _fixedUpdateTime;
 
+        private Point _windowedBackBufferSize = new Point(1920, 1080);
+
         /// <summary>
         /// Optional auto-exit timer. When set, the game closes itself once the deadline is reached,
         /// enabling unattended smoke-runs of a scene. Null (the default) means run indefinitely.
@@ -54,9 +55,30 @@ namespace CoreEssentials
         private bool _ignoreFocusForPause;
 
         /// <summary>
+        /// Optional one-shot screenshot: once elapsed game time passes <see cref="_captureDelaySeconds"/>,
+        /// the next drawn frame is read back from the GPU backbuffer and written as a PNG to
+        /// <see cref="_capturePath"/>. Null (the default) means no capture. Gated on elapsed time so
+        /// the shot lands after the loading screen has swapped in the target scene, and captured via
+        /// <c>GetBackBufferData</c> because GDI-style window captures return black for DirectX swap chains.
+        /// </summary>
+        private string? _capturePath;
+
+        /// <summary>Elapsed game-time delay (seconds) before the one-shot capture fires.</summary>
+        private double _captureDelaySeconds = 3.0;
+
+        /// <summary>Whether the one-shot capture has already been taken.</summary>
+        private bool _captureTaken;
+
+        /// <summary>
         /// Gets the GraphicsDeviceManager for this game.
         /// </summary>
         public GraphicsDeviceManager Graphics => _graphics;
+
+        /// <summary>Gets or sets the logical render resolution the scene, post-passes and GUI draw into before being scaled to the window.</summary>
+        public Point RenderResolution { get; set; } = new Point(1280, 720);
+
+        /// <summary>Gets or sets how the logical render target is scaled to fit the window.</summary>
+        public ScalingMode ScalingMode { get; set; } = ScalingMode.Fit;
 
         /// <summary>
         /// Gets the <see cref="SceneManager"/> responsible for managing game scenes.
@@ -87,6 +109,58 @@ namespace CoreEssentials
         }
 
         /// <summary>
+        /// Enables a one-shot screenshot: once <paramref name="delaySeconds"/> of elapsed game time
+        /// has passed, the next drawn frame is read back from the GPU backbuffer and written as a
+        /// PNG to <paramref name="path"/>. Intended for unattended scene review (e.g., cycling every
+        /// scene and capturing a settled frame for inspection). The delay lets the loading screen
+        /// finish and the target scene settle before the shot. When never called, the game loop is
+        /// untouched. A capture failure logs to the console and never aborts the run.
+        /// </summary>
+        /// <param name="path">Where to write the PNG.</param>
+        /// <param name="delaySeconds">Elapsed game time (seconds) before capturing. Must be non-negative.</param>
+        public void EnableFrameCapture(string path, double delaySeconds = 3.0)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+                throw new ArgumentException("Capture path must be a non-empty file path.", nameof(path));
+            if (delaySeconds < 0)
+                throw new ArgumentOutOfRangeException(nameof(delaySeconds), "Capture delay must be non-negative.");
+
+            _capturePath = path;
+            _captureDelaySeconds = delaySeconds;
+            _captureTaken = false;
+        }
+
+        /// <summary>
+        /// Writes the current backbuffer to <see cref="_capturePath"/> when the capture is enabled,
+        /// due, and not yet taken. No-op otherwise.
+        /// </summary>
+        private void CaptureFrameIfDue(GameTime gameTime)
+        {
+            if (_capturePath == null || _captureTaken || gameTime.TotalGameTime.TotalSeconds < _captureDelaySeconds)
+                return;
+
+            _captureTaken = true;
+            try
+            {
+                // Capture the logical target, not the scaled backbuffer.
+                var target = RenderPipeline.SceneTarget;
+                if (target == null)
+                    return;
+                var pixels = new Color[target.Width * target.Height];
+                target.GetData(pixels);
+                using var temporary = new Texture2D(GraphicsDevice, target.Width, target.Height, false, SurfaceFormat.Color);
+                temporary.SetData(pixels);
+                using var stream = System.IO.File.Create(_capturePath);
+                temporary.SaveAsPng(stream, target.Width, target.Height);
+                Console.WriteLine($"[MainGame] Captured frame to '{_capturePath}' ({target.Width}x{target.Height}).");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[MainGame] Frame capture failed: {ex.GetType().Name}: {ex.Message}");
+            }
+        }
+
+        /// <summary>
         /// Initializes a new instance of the MainGame class.
         /// Sets up the graphics device manager with default settings and configures the content directory.
         /// </summary>
@@ -109,13 +183,37 @@ namespace CoreEssentials
         /// </summary>
         protected override void Initialize()
         {
+            Window.AllowUserResizing = true;
+
             Input.Keyboard.KeyPressed += (sender, args) =>
             {
                 if (args.Key == Keys.Escape)
                     this.Exit();
+                else if (args.Key == Keys.F11)
+                    ToggleFullScreen();
             };
 
             base.Initialize();
+        }
+
+        private void ToggleFullScreen()
+        {
+            if (_graphics.IsFullScreen)
+            {
+                _graphics.PreferredBackBufferWidth = _windowedBackBufferSize.X;
+                _graphics.PreferredBackBufferHeight = _windowedBackBufferSize.Y;
+                _graphics.IsFullScreen = false;
+            }
+            else
+            {
+                _windowedBackBufferSize = new Point(_graphics.PreferredBackBufferWidth, _graphics.PreferredBackBufferHeight);
+                var displayMode = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode;
+                _graphics.PreferredBackBufferWidth = displayMode.Width;
+                _graphics.PreferredBackBufferHeight = displayMode.Height;
+                _graphics.IsFullScreen = true;
+            }
+
+            _graphics.ApplyChanges();
         }
 
         /// <summary>
@@ -166,8 +264,22 @@ namespace CoreEssentials
             IContentManager contentManagerWrapper = new ContentManagerWrapper(Content);
 
             AssetManager.Init(contentManagerWrapper);
-            GUIManager.Init(this, _graphics.PreferredBackBufferWidth, _graphics.PreferredBackBufferHeight);
-            Debug.StickyLog.LoadGUI();
+
+            // Optional declarative render config (Content/Config/RenderConfig.xml); fall back to
+            // the code defaults (1280x720, Fit) when the file is missing or invalid.
+            try
+            {
+                var renderConfig = RenderConfig.LoadFromAsset("Config/RenderConfig.xml");
+                RenderResolution = renderConfig.RenderResolution;
+                ScalingMode = renderConfig.ScalingMode;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[MainGame] RenderConfig.xml not loaded, using defaults: {ex.Message}");
+            }
+
+            // GUI is entity-focused: CanvasComponent/LabelComponent/ButtonComponent draw
+            // through EntitySystem (screen-space pass); no separate GUI engine is initialized.
         }
 
         /// <summary>
@@ -227,29 +339,37 @@ namespace CoreEssentials
                 return;
 
             Debug.baseGameDiagnostics.DrawBegin();
-            GraphicsDevice.Clear(Color.Black);
+
+            // Everything renders into the logical-size target; the backbuffer is only cleared
+            // and blitted to in EndProcessPass. Sync the pipeline with the current settings.
+            RenderPipeline.SetLogicalSize(RenderResolution, ScalingMode);
+            RenderPipeline.BeginLogicalPass(GraphicsDevice);
 
             // Pre pass: ordered setup actions (e.g. camera setup) run before the scene. No-op when none
             // are registered, so the default game loop is untouched.
             RenderPipeline.DrawPrePasses(gameTime);
 
-            // Process pass: render the scene + GUI. When render-to-target is enabled, this draws into a
-            // full-screen render target (so sampling post passes can read the clean frame); otherwise it
-            // draws straight to the backbuffer exactly as before.
-            var renderToTarget = RenderPipeline.RenderToTargetEnabled;
-            if (renderToTarget)
-                RenderPipeline.BeginProcessPass(GraphicsDevice);
-
+            // Process pass: render the scene (world-space entities) into the logical target.
             SceneManager.Draw(gameTime, _spriteBatch);
 
-            GUIManager.Draw(gameTime);
-
-            if (renderToTarget)
-                RenderPipeline.EndProcessPass(_spriteBatch);
+            // Entity-based debug overlay, drawn with the scene in the process pass.
+            Debug.StickyLog.Draw(_spriteBatch);
 
             // Post pass: full-screen shader passes registered via the render pipeline. No-op when
             // none are registered, so the default game loop is untouched.
             RenderPipeline.DrawPostPasses(gameTime, _spriteBatch);
+
+            RenderPipeline.EndProcessPass(_spriteBatch);
+
+            // Screen-space GUI directly to the backbuffer, scaled from logical coordinates:
+            // full-screen overlays dim the world but never the HUD, and the HUD stays crisp
+            // at any window size. GUI geometry stays in logical coordinates.
+            var viewport = GraphicsDevice.Viewport;
+            var uiTransform = DisplayScaling.GetUiTransform(
+                RenderResolution.X, RenderResolution.Y, viewport.Width, viewport.Height, ScalingMode);
+            SceneManager.DrawScreenSpaceGui(_spriteBatch, uiTransform);
+
+            CaptureFrameIfDue(gameTime);
 
             base.Draw(gameTime);
 

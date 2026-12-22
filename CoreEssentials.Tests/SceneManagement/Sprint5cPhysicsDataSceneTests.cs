@@ -7,8 +7,6 @@ using CoreEssentials.Assets;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Serialization;
 using CoreEssentials.GameSystems.Physics.Engines.Aether;
-using CoreEssentials.GUI;
-using CoreEssentials.GUI.Internal;
 using CoreEssentials.Playground;
 using CoreEssentials.Playground.Components;
 using CoreEssentials.Scenes;
@@ -25,13 +23,10 @@ namespace CoreEssentials.Tests.SceneManagement
     /// </summary>
     public class Sprint5cPhysicsDataSceneTests : IDisposable
     {
-        private readonly Game _mockGame;
 
         public Sprint5cPhysicsDataSceneTests()
         {
             // SaveLoadButtonsComponent creates GUI widgets on attach — the GUI engine must be up.
-            _mockGame = new Game1();
-            GUIManager.Init(_mockGame, 1280, 720);
         }
 
         [Fact]
@@ -168,8 +163,6 @@ namespace CoreEssentials.Tests.SceneManagement
             if (_disposed) return;
             if (disposing)
             {
-                _mockGame?.Dispose();
-                EngineResolver.GetEngine()?.Shutdown();
             }
             _disposed = true;
         }

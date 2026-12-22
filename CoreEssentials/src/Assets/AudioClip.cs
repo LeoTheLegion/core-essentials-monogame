@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Xml.Serialization;
 using CoreEssentials.Audio;
+using CoreEssentials.Utils;
 using Microsoft.Xna.Framework.Audio;
 
 namespace CoreEssentials.Assets;
@@ -46,50 +47,47 @@ public class AudioClip : Asset
     /// <param name="name">The name of the XML asset to load.</param>
     protected virtual void LoadFromXml(string name)
     {
-        var xml = (XMLAsset)AssetManager.LoadAsset<XMLAsset>(name);
+        var xml = AssetManager.LoadAsset<XMLAsset>(name);
         if (xml == null)
         {
-            throw new ArgumentNullException("xml", "XML data cannot be null.");
+            throw new ArgumentNullException(nameof(name), "XML data cannot be null.");
         }
 
         try
         {
-            XmlSerializer serializer = new XmlSerializer(typeof(SoundDataXml), "http://schemas.coreessentials.monogame/2025/audio");
-            if (xml == null || xml.XMLContent == null)
+            XmlSerializer serializer = new XmlSerializer(typeof(SoundDataXml), "https://schemas.coreessentials.monogame/2025/audio");
+            if (xml.XMLContent == null)
                 throw new InvalidOperationException("XML content is missing.");
 
-            using (StringReader reader = new StringReader(xml.XMLContent))
+            var xmlObj = SafeXml.Deserialize(serializer, xml.XMLContent);
+            if (!(xmlObj is SoundDataXml xmlData))
+                throw new InvalidOperationException("Failed to deserialize XML sound data.");
+
+            // Parse volume (default to 1 if not specified)
+            float volume = 1.0f;
+            if (!string.IsNullOrEmpty(xmlData.Volume))
             {
-                var xmlObj = serializer.Deserialize(reader);
-                if (!(xmlObj is SoundDataXml xmlData))
-                    throw new InvalidOperationException("Failed to deserialize XML sound data.");
+                float.TryParse(xmlData.Volume, out volume);
 
-                // Parse volume (default to 1 if not specified)
-                float volume = 1.0f;
-                if (!string.IsNullOrEmpty(xmlData.Volume))
-                {
-                    float.TryParse(xmlData.Volume, out volume);
-
-                    // Make sure the volume is valid
-                    if (volume < 0f) volume = 0f;
-                    if (volume > 1f) volume = 1f;
-                }
-
-                // Load the sound effect and wrap it with our adapter
-                if (string.IsNullOrWhiteSpace(xmlData?.Source))
-                    throw new InvalidOperationException("XML data is missing required 'Source' attribute.");
-
-                var soundEffectAsset = (SoundEffectAsset)AssetManager.LoadAsset<SoundEffectAsset>(xmlData.Source);
-                if (soundEffectAsset == null)
-                    throw new InvalidOperationException($"Could not load sound effect '{xmlData.Source}'.");
-                if (soundEffectAsset.SoundEffect == null)
-                    throw new InvalidOperationException($"Sound effect '{xmlData.Source}' is not loaded properly.");
-                SoundEffect = new SoundEffectAdapter(soundEffectAsset.SoundEffect);
-
-                Loop = xmlData.Loop?.ToLower() == "true" || xmlData.Loop?.ToLower() == "yes";
-
-                Volume = volume;
+                // Make sure the volume is valid
+                if (volume < 0f) volume = 0f;
+                if (volume > 1f) volume = 1f;
             }
+
+            // Load the sound effect and wrap it with our adapter
+            if (string.IsNullOrWhiteSpace(xmlData.Source))
+                throw new InvalidOperationException("XML data is missing required 'Source' attribute.");
+
+            var soundEffectAsset = AssetManager.LoadAsset<SoundEffectAsset>(xmlData.Source);
+            if (soundEffectAsset == null)
+                throw new InvalidOperationException($"Could not load sound effect '{xmlData.Source}'.");
+            if (soundEffectAsset.SoundEffect == null)
+                throw new InvalidOperationException($"Sound effect '{xmlData.Source}' is not loaded properly.");
+            SoundEffect = new SoundEffectAdapter(soundEffectAsset.SoundEffect);
+
+            Loop = xmlData.Loop?.ToLower() == "true" || xmlData.Loop?.ToLower() == "yes";
+
+            Volume = volume;
         }
         catch (Exception ex)
         {
@@ -125,7 +123,7 @@ public class AudioClip : Asset
     /// <summary>
     /// XML serializable class for sound data
     /// </summary>
-    [XmlRoot("SoundData", Namespace = "http://schemas.coreessentials.monogame/2025/audio")]
+    [XmlRoot("SoundData", Namespace = "https://schemas.coreessentials.monogame/2025/audio")]
     public class SoundDataXml
     {
         /// <summary>The source file of the sound effect.</summary>

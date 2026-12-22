@@ -29,7 +29,7 @@ namespace CoreEssentials.Tests
             sizeType.GetProperty("Width")!.SetValue(size, 10f);
             sizeType.GetProperty("Height")!.SetValue(size, 20f);
             metaType.GetProperty("Size")!.SetValue(meta, size);
-            asset.GetType().GetField("_metaData", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(asset, meta);
+            asset.GetType().GetProperty("TestMetaData", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(asset, meta);
             var result = asset.GetSize();
             Assert.Equal(10f, result.X);
             Assert.Equal(20f, result.Y);

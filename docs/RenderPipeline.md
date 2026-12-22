@@ -119,7 +119,7 @@ technique GlowTechnique
 
 ## Post Passes
 
-A post pass draws a **full-screen quad** through an effect after the scene + GUI, in registration order. It's ideal for screen-space effects: vignette, kill-flash, color grade (additive), or bloom/blur/chromatic-aberration (sampling).
+A post pass draws a **full-screen quad** through an effect after the scene, in registration order. Screen-space GUI (HUDs, menus, buttons) is drawn by `MainGame` *after* post passes, so overlays like vignettes dim the world but never the HUD. Post passes are ideal for screen-space effects: vignette, kill-flash, color grade (additive), or bloom/blur/chromatic-aberration (sampling).
 
 Register passes on the static pipeline:
 

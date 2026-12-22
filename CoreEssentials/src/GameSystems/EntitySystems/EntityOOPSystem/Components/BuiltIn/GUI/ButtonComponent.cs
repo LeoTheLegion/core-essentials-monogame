@@ -1,194 +1,143 @@
 using System;
-using CoreEssentials.Assets;
-using CoreEssentials.GUI.Factory;
-using CoreEssentials.GUI.Fonts;
-using CoreEssentials.GUI.Types;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using CoreEssentials.Assets;
+using CoreEssentials.Inputs;
 
 namespace CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components.BuiltIn;
 
 /// <summary>
-/// Component that renders a clickable text button as part of a parent <see cref="CanvasComponent"/>.
-/// The owning entity (or one of its ancestors) must have a <see cref="CanvasComponent"/> —
-/// this component never owns a canvas itself. The button widget is created via <see cref="WidgetFactory"/>
-/// and added to the nearest canvas when the component attaches.
+/// Renders a clickable text button as part of an entity's own draw pass. The owning
+/// entity's transform (position, scale, rotation) places the button; when the entity
+/// sits under a <see cref="CanvasComponent"/>, <see cref="HorizontalAlignment"/> and
+/// <see cref="VerticalAlignment"/> align it within the canvas rect, with the entity's
+/// position relative to the canvas entity acting as a margin offset. Input is polled
+/// each frame from <see cref="Input.Mouse"/>: a click fires when the button is released
+/// inside its bounds after being pressed inside them.
 /// </summary>
 /// <remarks>
-/// Per frame, the button is positioned inside its canvas by <see cref="HorizontalAlignment"/>
-/// and <see cref="VerticalAlignment"/>: e.g. <c>Center</c> puts the button's horizontal middle on
-/// the canvas's horizontal middle. The entity's position relative to the canvas entity acts as a
-/// margin offset from that aligned reference point, so a host with no position is positioned by
-/// alignment alone, and moving the entity moves the button. Subscribe to <see cref="Clicked"/>
-/// to react to user input.
+/// Text is drawn with a MonoGame <see cref="SpriteFont"/> resolved from the
+/// <see cref="FontAsset"/> asset name (e.g. <c>Fonts/base</c>) through the
+/// <see cref="AssetManager"/> on attach — the same pattern as
+/// <see cref="SpriteComponent"/>. Font size is baked into the <c>.spritefont</c> asset.
 /// </remarks>
-public class ButtonComponent : EntityComponent
+public class ButtonComponent : EntityComponent, IDrawableComponent
 {
-    private IButton? _button;
-    private CanvasComponent? _canvasComponent;
+    private IGuiFont? _font;
+    private Texture2D? _backgroundSprite;
+    private bool _pressedInside;
 
-    private Color? _backgroundTint;
-    private string? _backgroundAsset;
-    private Color _backgroundColor = Color.White;
-    private Texture2D? _resolvedBackgroundSprite;
-    private string? _fontAsset;
-    private int _fontSize = 20;
-
-    /// <summary>
-    /// Occurs when the button is clicked by the user.
-    /// </summary>
+    /// <summary>Occurs when the button is clicked by the user.</summary>
     public event Action? Clicked;
 
-    /// <summary>
-    /// Gets or sets the display text on the button. Can be set before attaching; applied on attach.
-    /// </summary>
+    /// <summary>Gets or sets the display text. Live pass-through; safe to set before or after attach.</summary>
     public string Text { get; set; } = "";
 
     /// <summary>
-    /// Gets or sets the scale of the button widget. Can be set before attaching; applied on attach.
+    /// Gets the button's scale — the owning entity's scale. Scale lives on the entity's
+    /// transform now (not on the component); this is a read-only view of it.
     /// </summary>
-    public Vector2 Scale { get; set; } = Vector2.One;
+    public Vector2 Scale => Owner?.Scale ?? Vector2.One;
 
     /// <summary>
-    /// Gets or sets whether the button is visible. Can be set before attaching; applied on attach.
+    /// Gets the rendered width of the button in pixels: measured text size times the
+    /// entity's X scale. Returns 0 when no font is loaded.
     /// </summary>
+    public float Width => MeasuredSize.X * Scale.X;
+
+    /// <summary>
+    /// Gets the rendered height of the button in pixels: measured text size times the
+    /// entity's Y scale. Returns 0 when no font is loaded.
+    /// </summary>
+    public float Height => MeasuredSize.Y * Scale.Y;
+
+    /// <summary>Gets or sets whether the button is drawn. Safe to set before or after attach.</summary>
     public bool Visible { get; set; } = true;
 
-    /// <summary>
-    /// Gets or sets a value indicating whether the button is enabled to receive input.
-    /// Can be set before attaching; applied on attach.
-    /// </summary>
+    /// <summary>Gets or sets whether the button receives input. Safe to set before or after attach.</summary>
     public bool Enabled { get; set; } = true;
 
     /// <summary>
     /// Gets or sets how the button is positioned inside its canvas, horizontally.
     /// <see cref="HorizontalAlignment.Left"/> (default) puts the button's left edge on the canvas's
-    /// left edge; <see cref="HorizontalAlignment.Center"/> centers it in the canvas;
-    /// <see cref="HorizontalAlignment.Right"/> puts its right edge on the canvas's right edge.
-    /// The entity's position relative to the canvas entity offsets (margin) from that reference.
-    /// Applied per frame during position sync; scale-aware.
+    /// left edge; <see cref="HorizontalAlignment.Center"/> centers it; <see cref="HorizontalAlignment.Right"/>
+    /// puts its right edge on the canvas's right edge. No-op when there is no canvas ancestor.
     /// </summary>
     public HorizontalAlignment HorizontalAlignment { get; set; } = HorizontalAlignment.Left;
 
     /// <summary>
     /// Gets or sets how the button is positioned inside its canvas, vertically.
     /// <see cref="VerticalAlignment.Top"/> (default) puts the button's top edge on the canvas's top
-    /// edge; <see cref="VerticalAlignment.Center"/> centers it in the canvas;
-    /// <see cref="VerticalAlignment.Bottom"/> puts its bottom edge on the canvas's bottom edge.
-    /// The entity's position relative to the canvas entity offsets (margin) from that reference.
-    /// Applied per frame during position sync; scale-aware.
+    /// edge; <see cref="VerticalAlignment.Center"/> centers it; <see cref="VerticalAlignment.Bottom"/>
+    /// puts its bottom edge on the canvas's bottom edge. No-op when there is no canvas ancestor.
     /// </summary>
     public VerticalAlignment VerticalAlignment { get; set; } = VerticalAlignment.Top;
 
-    /// <summary>
-    /// Gets or sets an optional background tint for the button. When null (the default), the button
-    /// renders with no opaque background box so a game-supplied back-plate shows through. When set,
-    /// a solid background of that color is drawn. Ignored while <see cref="BackgroundAsset"/> is set
-    /// (the sprite wins). Can be set before attaching; applied on attach and live thereafter.
-    /// </summary>
-    public Color? BackgroundTint
-    {
-        get => _backgroundTint;
-        set { _backgroundTint = value; ApplyBackground(); }
-    }
+    /// <summary>Gets or sets how the text is aligned inside the button's box, horizontally. Centered by default.</summary>
+    public TextHorizontalAlignment TextHorizontalAlignment { get; set; } = TextHorizontalAlignment.Center;
+
+    /// <summary>Gets or sets how the text is aligned inside the button's box, vertically. Centered by default.</summary>
+    public TextVerticalAlignment TextVerticalAlignment { get; set; } = TextVerticalAlignment.Center;
 
     /// <summary>
-    /// Gets or sets the sprite asset name drawn as the button's background, stretched to fill the
-    /// widget's background area in every visual state. When set, it takes precedence over
-    /// <see cref="BackgroundTint"/> and is tinted by <see cref="BackgroundColor"/>. When null or
-    /// empty (the default), the button falls back to its <see cref="BackgroundTint"/> behavior.
-    /// Can be set before attaching; applied on attach and live thereafter.
+    /// Gets or sets an optional background tint. When null (the default), the button renders
+    /// no opaque background box. When set, a solid background of that color is drawn behind the
+    /// text. Ignored while <see cref="BackgroundAsset"/> is set (the sprite wins).
     /// </summary>
-    public string? BackgroundAsset
-    {
-        get => _backgroundAsset;
-        set { _backgroundAsset = value; ApplyBackground(); }
-    }
+    public Color? BackgroundTint { get; set; }
+
+    /// <summary>
+    /// Gets or sets the sprite asset name drawn as the button's background, stretched to fill
+    /// the button's background area. When set, it takes precedence over <see cref="BackgroundTint"/>
+    /// and is tinted by <see cref="BackgroundColor"/>.
+    /// </summary>
+    public string BackgroundAsset { get; set; } = "";
 
     /// <summary>
     /// Gets or sets the tint applied to <see cref="BackgroundAsset"/> (default white). Only has an
-    /// effect while a background sprite is assigned. Can be set before attaching; applied on attach
-    /// and live thereafter.
+    /// effect while a background sprite is assigned.
     /// </summary>
-    public Color BackgroundColor
-    {
-        get => _backgroundColor;
-        set { _backgroundColor = value; ApplyBackground(); }
-    }
+    public Color BackgroundColor { get; set; } = Color.White;
 
     /// <summary>
-    /// Gets or sets the TTF/OTF font asset name used to render the button's text (relative to the
-    /// game's Content folder). When null or empty, the engine default font is used. Can be set before
-    /// attaching; applied on attach.
+    /// Gets or sets the <c>.spritefont</c> asset name used to render the text (e.g. <c>Fonts/base</c>).
+    /// Resolved once on attach; when unloadable the text draws nothing. Defaults to
+    /// <c>Fonts/base</c> so XML that omits the property still renders — set it to another asset
+    /// (e.g. <c>Fonts/ComicMonoSmall</c>) for a themed look.
     /// </summary>
-    public string? FontAsset
-    {
-        get => _fontAsset;
-        set { _fontAsset = value; ApplyFont(); }
-    }
+    public string FontAsset { get; set; } = "Fonts/base";
 
     /// <summary>
-    /// Gets or sets the size (in pixels) used when loading <see cref="FontAsset"/>. Defaults to 20.
+    /// Gets the measured size of the current text in pixels (unscaled), or
+    /// <see cref="Vector2.Zero"/> when no font is loaded. Returns 0 when not attached.
+    /// Never throws: a font that cannot measure (unloaded, missing glyphs, or a
+    /// stub in tests) reports zero so layout and draw code degrade gracefully.
     /// </summary>
-    public int FontSize
+    public Vector2 MeasuredSize
     {
-        get => _fontSize;
-        set { _fontSize = value; ApplyFont(); }
-    }
-
-    /// <summary>
-    /// Resolves a font asset name to the Myra font used by the button. Overridable for tests so no
-    /// real TTF file or graphics device is required.
-    /// </summary>
-    protected virtual object? ResolveFont(string assetName, int size) => GuiFontLoader.Load(assetName, size);
-
-    /// <summary>
-    /// Resolves a background sprite asset name to the texture drawn as the button's background. Loads
-    /// the <see cref="Sprite"/> through the <see cref="AssetManager"/> and returns its underlying
-    /// texture (null when the asset has none). Overridable for tests so no real content pipeline or
-    /// graphics device is required.
-    /// </summary>
-    protected virtual Texture2D? ResolveBackgroundTexture(string assetName)
-    {
-        var sprite = AssetManager.LoadAsset<Sprite>(assetName);
-        return sprite?.Texture?.Texture;
-    }
-
-    /// <summary>
-    /// Applies the button's background to its widget. When a non-empty <see cref="BackgroundAsset"/>
-    /// is set, the resolved texture (tinted by <see cref="BackgroundColor"/>) is drawn as the
-    /// background in every visual state; otherwise the solid/transparent <see cref="BackgroundTint"/>
-    /// behavior is used. No-op when not yet attached.
-    /// </summary>
-    private void ApplyBackground()
-    {
-        if (_button == null)
-            return;
-
-        if (!string.IsNullOrEmpty(_backgroundAsset))
+        get
         {
-            _resolvedBackgroundSprite = ResolveBackgroundTexture(_backgroundAsset);
-            _button.BackgroundSprite = _resolvedBackgroundSprite;
-            _button.BackgroundSpriteTint = _backgroundColor;
-        }
-        else
-        {
-            _resolvedBackgroundSprite = null;
-            _button.BackgroundSprite = null;
-            _button.BackgroundTint = _backgroundTint;
+            if (_font == null)
+                return Vector2.Zero;
+
+            try
+            {
+                return _font.MeasureString(Text);
+            }
+            catch (Exception)
+            {
+                return Vector2.Zero;
+            }
         }
     }
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ButtonComponent"/> class (template-friendly).
-    /// </summary>
+    /// <summary>Initializes a new instance of the <see cref="ButtonComponent"/> class (template-friendly).</summary>
     public ButtonComponent()
     {
     }
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ButtonComponent"/> class with initial text.
-    /// </summary>
+    /// <summary>Initializes a new instance of the <see cref="ButtonComponent"/> class with initial text.</summary>
     /// <param name="text">The display text on the button.</param>
     public ButtonComponent(string text)
     {
@@ -198,98 +147,241 @@ public class ButtonComponent : EntityComponent
     /// <inheritdoc />
     public override void OnAttach()
     {
-        // Resolve the nearest canvas in the entity hierarchy (this entity or an ancestor).
-        _canvasComponent = CanvasComponent.RequireCanvas(Owner);
+        base.OnAttach();
 
-        _button = WidgetFactory.CreateTextButton(Text);
-        // Pin the transform origin to the top-left so scaling matches the alignment math,
-        // which assumes top-left scaling. Myra's default origin is the widget center.
-        _button.TransformOrigin = Vector2.Zero;
-        _button.Scale = Scale;
-        _button.Visible = Visible;
-        _button.Enabled = Enabled;
-        _button.Clicked += OnWidgetClicked;
+        if (!string.IsNullOrWhiteSpace(FontAsset))
+        {
+            try
+            {
+                _font = ResolveFont(FontAsset);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[ButtonComponent] Could not load font asset '{FontAsset}': {ex.Message}");
+                _font = null;
+            }
+        }
 
-        ApplyFont();
-        ApplyBackground();
-
-        _canvasComponent.Canvas.AddWidget(_button);
-    }
-
-    /// <summary>
-    /// Resolves the configured font asset and applies it to the button widget, when attached and a
-    /// non-empty asset name is set. No-op otherwise, preserving the engine default font.
-    /// </summary>
-    private void ApplyFont()
-    {
-        if (_button == null || string.IsNullOrEmpty(_fontAsset))
-            return;
-
-        var font = ResolveFont(_fontAsset, _fontSize);
-        if (font != null)
-            _button.Font = font;
+        if (!string.IsNullOrWhiteSpace(BackgroundAsset))
+        {
+            try
+            {
+                _backgroundSprite = ResolveBackgroundTexture(BackgroundAsset);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[ButtonComponent] Could not load background asset '{BackgroundAsset}': {ex.Message}");
+                _backgroundSprite = null;
+            }
+        }
     }
 
     /// <inheritdoc />
     public override void OnDetach()
     {
-        if (_button != null)
-            _button.Clicked -= OnWidgetClicked;
-
-        if (_button != null && _canvasComponent != null)
-            _canvasComponent.Canvas.RemoveWidget(_button);
-
-        _button = null;
-        _canvasComponent = null;
+        _font = null;
+        _backgroundSprite = null;
+        _pressedInside = false;
+        base.OnDetach();
     }
 
     /// <inheritdoc />
     public override void Update(GameTime gameTime)
     {
-        if (_button == null || _canvasComponent == null || Owner == null)
+        if (!Visible || !Enabled || Owner == null)
             return;
 
-        // Position the button inside its canvas by alignment; the entity's position relative to
-        // the canvas entity is a margin added on top of the aligned reference point.
-        var canvasEntity = _canvasComponent.Owner;
-        if (canvasEntity != null)
+        var bounds = GetScreenBounds();
+        // Hit-test in logical space: map the window-pixel pointer through the scaling destination.
+        var inside = Game != null
+            && Input.TryWindowToLogical(Input.Mouse.Position, Game, out var logicalPosition)
+            && bounds.Contains(logicalPosition);
+
+        if (Input.Mouse.IsButtonPressedOnce(MouseButton.Left) && inside)
+            _pressedInside = true;
+
+        if (Input.Mouse.IsButtonReleasedOnce(MouseButton.Left))
         {
-            var margin = Owner.Position - canvasEntity.Position;
-            _button.Position = margin + GetAlignmentOffset(_canvasComponent.Canvas);
+            if (_pressedInside && inside)
+                RaiseClicked();
+
+            _pressedInside = false;
         }
     }
 
+    /// <inheritdoc />
+    public void Draw(SpriteBatch spriteBatch) => Draw(new SpriteBatchGuiDrawTarget(spriteBatch));
+
     /// <summary>
-    /// Computes where the button's top-left corner sits inside the canvas for the configured
-    /// alignment: Left/Top is (0, 0); Center shifts by half the canvas minus half the rendered
-    /// size; Right/Bottom shifts by the canvas size minus the rendered size. Rendered size is the
-    /// measured size multiplied by scale, since Myra scales from the top-left corner.
+    /// Draws the button through <paramref name="target"/>. Visible to tests so draw calls
+    /// and hit-test bounds can be asserted without a graphics device.
     /// </summary>
-    private Vector2 GetAlignmentOffset(ICanvas canvas)
+    internal void Draw(IGuiDrawTarget target)
     {
-        if (_button == null)
+        if (!Visible || Owner == null)
+            return;
+
+        var position = ResolveDrawPosition(MeasuredSize);
+        var size = BackgroundSize * Owner.Scale;
+
+        if (_backgroundSprite != null)
+            target.DrawTexture(_backgroundSprite, position, size, BackgroundColor);
+        else if (BackgroundTint.HasValue)
+            target.DrawRectangle(position, size, BackgroundTint.Value);
+
+        if (_font != null && !string.IsNullOrEmpty(Text))
+            _font.Draw(target, Text, ResolveTextPosition(position, size), Color.White, Owner.Rotation, Owner.Scale, UiScale);
+    }
+
+    // Offsets text within the (scaled) background box; unchanged when the box is not larger than the text.
+    internal Vector2 ResolveTextPosition(Vector2 boxPosition, Vector2 boxSize)
+    {
+        var textSize = MeasuredSize * Owner!.Scale;
+        float fx = boxSize.X > textSize.X
+            ? TextHorizontalAlignment switch { TextHorizontalAlignment.Left => 0f, TextHorizontalAlignment.Right => 1f, _ => 0.5f }
+            : 0f;
+        float fy = boxSize.Y > textSize.Y
+            ? TextVerticalAlignment switch { TextVerticalAlignment.Top => 0f, TextVerticalAlignment.Bottom => 1f, _ => 0.5f }
+            : 0f;
+        return boxPosition + new Vector2((boxSize.X - textSize.X) * fx, (boxSize.Y - textSize.Y) * fy);
+    }
+
+    /// <summary>Window pixels per logical pixel for the current UI transform; 1 when unknown (tests, world-space).</summary>
+    internal float UiScale { get; set; } = 1f;
+
+    /// <summary>
+    /// Size (unscaled) of the button's background plate: the measured text size plus a
+    /// small horizontal/vertical padding, floored at a minimum so an unloaded font (or a
+    /// short label) still yields a visible, clickable background. The text itself draws
+    /// at the unpadded position, so the plate reads as padding around the text.
+    /// </summary>
+    public Vector2 BackgroundSize
+    {
+        get
+        {
+            var text = MeasuredSize;
+            return new Vector2(
+                Math.Max(text.X + 2 * BackgroundPaddingX, MinimumBackgroundWidth),
+                Math.Max(text.Y + 2 * BackgroundPaddingY, MinimumBackgroundHeight));
+        }
+    }
+
+    /// <summary>Gets the minimum background width (unscaled pixels) when the measured text is smaller.</summary>
+    public const float MinimumBackgroundWidth = 32f;
+
+    /// <summary>Gets the minimum background height (unscaled pixels) when the measured text is smaller.</summary>
+    public const float MinimumBackgroundHeight = 20f;
+
+    /// <summary>Gets the horizontal padding added around the text in the background plate (unscaled pixels).</summary>
+    public const float BackgroundPaddingX = 8f;
+
+    /// <summary>Gets the vertical padding added around the text in the background plate (unscaled pixels).</summary>
+    public const float BackgroundPaddingY = 4f;
+
+    /// <summary>
+    /// Resolves the draw position. When the owner carries an <see cref="AnchorComponent"/>,
+    /// the anchor has already placed the entity's top-left on the anchor point (accounting
+    /// for this button's alignment), so the entity's position is used as-is. Otherwise, when
+    /// a canvas ancestor exists, the alignment offset is applied on top of the entity's
+    /// canvas-relative position (margin). Mirrors <see cref="LabelComponent"/>.
+    /// </summary>
+    internal Vector2 ResolveDrawPosition(Vector2 measuredSize)
+    {
+        if (Owner == null)
             return Vector2.Zero;
 
-        var renderedSize = new Vector2(_button.Width * Scale.X, _button.Height * Scale.Y);
+        if (Owner.Components.Any(c => c is AnchorComponent))
+            return Owner.Position;
+
+        var canvasComponent = CanvasComponent.FindCanvas(Owner);
+        if (canvasComponent == null || canvasComponent.Owner == null)
+            return Owner.Position;
+
+        // When the entity owns its own canvas (e.g. a prefab button instance with a
+        // CanvasComponent on the same entity), its Position is already the canvas-relative
+        // margin — subtracting the canvas owner's position would collapse it to zero.
+        var margin = ReferenceEquals(canvasComponent.Owner, Owner)
+            ? Owner.Position
+            : Owner.Position - canvasComponent.Owner.Position;
+
+        // Alignment shifts the button from that reference point within the canvas.
+        var (canvasWidth, canvasHeight) = canvasComponent.GetCanvasSize();
+        var renderedSize = new Vector2(measuredSize.X * Owner.Scale.X, measuredSize.Y * Owner.Scale.Y);
         float x = HorizontalAlignment switch
         {
             HorizontalAlignment.Left => 0f,
-            HorizontalAlignment.Center => canvas.Width * 0.5f - renderedSize.X * 0.5f,
-            HorizontalAlignment.Right => canvas.Width - renderedSize.X,
+            HorizontalAlignment.Center => canvasWidth * 0.5f - renderedSize.X * 0.5f,
+            HorizontalAlignment.Right => canvasWidth - renderedSize.X,
             _ => 0f
         };
         float y = VerticalAlignment switch
         {
             VerticalAlignment.Top => 0f,
-            VerticalAlignment.Center => canvas.Height * 0.5f - renderedSize.Y * 0.5f,
-            VerticalAlignment.Bottom => canvas.Height - renderedSize.Y,
+            VerticalAlignment.Center => canvasHeight * 0.5f - renderedSize.Y * 0.5f,
+            VerticalAlignment.Bottom => canvasHeight - renderedSize.Y,
             _ => 0f
         };
-        return new Vector2(x, y);
+
+        var canvasRelative = margin + new Vector2(x, y);
+
+        // Screen-space canvases draw through the identity batch, where canvas-relative
+        // coordinates ARE screen coordinates. World-space canvases draw through the
+        // camera-transformed batch, so re-base on the canvas owner's world position.
+        return canvasComponent.IsScreenSpace
+            ? canvasRelative
+            : canvasComponent.Owner.Position + canvasRelative;
     }
 
     /// <summary>
-    /// Bridges the widget's <c>Clicked(IButton)</c> event to the component's <see cref="Clicked"/> event.
+    /// Gets the axis-aligned screen-space bounds of the button, used for hit-testing.
+    /// Mirrors the position/size computed by the <c>Draw</c> methods.
     /// </summary>
-    private void OnWidgetClicked(IButton button) => Clicked?.Invoke();
+    internal Rectangle GetScreenBounds()
+    {
+        if (Owner == null)
+            return Rectangle.Empty;
+
+        var position = ResolveDrawPosition(MeasuredSize);
+        var size = BackgroundSize * Owner.Scale;
+        return new Rectangle(
+            (int)Math.Round(position.X),
+            (int)Math.Round(position.Y),
+            (int)Math.Round(size.X),
+            (int)Math.Round(size.Y));
+    }
+
+    /// <summary>
+    /// Raises the <see cref="Clicked"/> event. Use for programmatic clicks (and
+    /// tests); normal input fires it from <see cref="Update"/> on mouse release.
+    /// </summary>
+    public virtual void RaiseClicked() => Clicked?.Invoke();
+
+    /// <summary>
+    /// Resolves the configured font asset to a drawable font. Overridable for tests
+    /// so no real content pipeline or graphics device is required.
+    /// </summary>
+    protected virtual IGuiFont? ResolveFont(string assetName)
+    {
+        var fontStash = GuiFontResolver.TryResolveFontStash(assetName, LogicalFontSize);
+        if (fontStash != null)
+            return fontStash;
+
+        var spriteFont = GuiFontResolver.ResolveSpriteFont(assetName);
+        return spriteFont == null ? null : new SpriteFontGuiFont(spriteFont);
+    }
+
+    /// <summary>Logical font size (pixels) used when rendering from a TTF via FontStashSharp.</summary>
+    public float LogicalFontSize { get; set; } = 16f;
+
+    /// <summary>
+    /// Resolves a background sprite asset name to the texture drawn as the button's background.
+    /// Loads the <see cref="Sprite"/> through the <see cref="AssetManager"/> and returns its
+    /// underlying texture (null when the asset has none). Overridable for tests so no real
+    /// content pipeline or graphics device is required.
+    /// </summary>
+    protected virtual Texture2D? ResolveBackgroundTexture(string assetName)
+    {
+        var sprite = AssetManager.LoadAsset<Sprite>(assetName);
+        return sprite?.Texture?.Texture;
+    }
 }

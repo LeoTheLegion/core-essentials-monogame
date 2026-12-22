@@ -23,7 +23,7 @@ namespace CoreEssentials.Tests
             { typeof(SoundEffect), (obj) => obj ?? MockSoundEffect.Instance }
         };
         
-        public void AddAsset<T>(string name, object asset) => _assets[name] = asset;
+        public void AddAsset<T>(string name, T asset) => _assets[name] = asset!;
         
         public T Load<T>(string assetName)
         {
@@ -121,6 +121,24 @@ namespace CoreEssentials.Tests
             // Cleanup
             System.IO.File.Delete(tempFile);
             System.IO.File.Delete(destPath);
+        }
+
+        [Fact]
+        public void Load_PathTraversalName_ThrowsArgumentException()
+        {
+            var asset = new XMLAsset(@"..\..\secret.xml");
+            var mockManager = new MockContentManager();
+
+            Assert.Throws<ArgumentException>(() => asset.Load(mockManager));
+        }
+
+        [Fact]
+        public void Load_AbsolutePathName_ThrowsArgumentException()
+        {
+            var asset = new XMLAsset(System.IO.Path.GetFullPath("secret.xml"));
+            var mockManager = new MockContentManager();
+
+            Assert.Throws<ArgumentException>(() => asset.Load(mockManager));
         }
 
         [Fact]

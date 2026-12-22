@@ -116,7 +116,7 @@ public class PingControlComponent : EntityComponent
 
         var shell = system.CreateEntity<GameObjectEntity>();
         shell.Position = position;
-        shell.AddComponent(new PingReceiverComponent { Label = $"typed spawn {_spawnCounter}" });
+        shell.AddComponent(new PingReceiverComponent { Label = $"typed spawn {_spawnCounter}", IsScreenSpace = true });
         return shell;
     }
 

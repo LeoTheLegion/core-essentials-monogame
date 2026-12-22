@@ -31,6 +31,22 @@
                         <Component Type="TransitionProgressComponent" />
                     </Components>
                 </EntityDefinition>
+                <!-- Scene navigation buttons (previous and next in the manifest order).
+                     Declared here, in the loading screen, and tagged "persist" so
+                     SceneManager carries it into every target scene: it appears in every
+                     scene (including a direct scene-argument launch) without being
+                     declared in each one. -->
+                <EntityDefinition
+                    Type="CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.GameObjectEntity"
+                    Id="navButtons">
+                    <Position X="0" Y="0" />
+                    <Tags>
+                        <Tag Name="persist" />
+                    </Tags>
+                    <Components>
+                        <Component Type="CoreEssentials.Playground.Components.NavigationButtonsComponent" />
+                    </Components>
+                </EntityDefinition>
             </Entities>
         </System>
     </GameSystems>

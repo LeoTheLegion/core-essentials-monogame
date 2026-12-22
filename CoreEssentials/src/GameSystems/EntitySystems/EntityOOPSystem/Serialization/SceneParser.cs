@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Xml.Linq;
 using CoreEssentials.Assets;
 using CoreEssentials.GameSystems;
+using CoreEssentials.Utils;
 using Microsoft.Xna.Framework;
 
 namespace CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Serialization;
@@ -44,7 +45,7 @@ public static class SceneParser
         XDocument doc;
         try
         {
-            doc = XDocument.Parse(xmlData);
+            doc = SafeXml.Parse(xmlData);
         }
         catch (System.Xml.XmlException ex)
         {
@@ -118,7 +119,9 @@ public static class SceneParser
         ExpectElementName(element, "System");
         RejectUnknownAttributes(element, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Type", "Config" });
 
-        var typeName = element.Attribute("Type")!.Value;
+        // A missing (null) attribute must surface as the same FormatException as an empty one —
+        // reading .Value on a null attribute would throw NullReferenceException instead.
+        var typeName = element.Attribute("Type")?.Value;
         if (string.IsNullOrWhiteSpace(typeName))
             throw new FormatException("<System> is missing its required 'Type' attribute.");
 

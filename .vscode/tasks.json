@@ -2,12 +2,66 @@
     "version": "2.0.0",
     "tasks": [
         {
+            "label": "build-desktop",
+            "command": "dotnet",
+            "type": "process",
+            "args": [
+                "build",
+                "${workspaceFolder}/CoreEssentials.Playground.Desktop/CoreEssentials.Playground.Desktop.csproj"
+            ],
+            "problemMatcher": "$msCompile"
+        },
+        {
+            // Publishes the WebGL2 head and starts a static HTTP server for it.
+            // The "Playground (Web)" launch config runs this, then opens
+            // http://localhost:8080/ in the browser. Ctrl+C stops the server.
+            "label": "build-web",
+            "command": "pwsh",
+            "type": "process",
+            "args": [
+                "-NoProfile",
+                "-ExecutionPolicy", "Bypass",
+                "-File", "${workspaceFolder}/scripts/serve-web.ps1",
+                "-Configuration", "Debug",
+                "-Port", "8080"
+            ],
+            "isBackground": true,
+            "problemMatcher": {
+                "owner": "serve-web",
+                "pattern": { "regexp": "^\\s*(.+?)(?:\\(\\d+,\\d+\\))?\\s*:\\s*error\\s+(.+)$", "file": 1, "message": 2 },
+                "background": {
+                    "activeOnStart": true,
+                    "beginsPattern": "^Published to ",
+                    "endsPattern": "^Serving .* on http://localhost:8080/"
+                }
+            }
+        },
+        {
+            // Pre-launch for "Playground (Web)": publish + serve first, then open Edge for attach.
+            "label": "prepare-web",
+            "dependsOn": ["build-web", "launch-edge"],
+            "dependsOrder": "sequence",
+            "problemMatcher": []
+        },
+        {
+            "label": "launch-edge",
+            "type": "process",
+            "command": "pwsh",
+            "args": [
+                "-NoProfile",
+                "-Command",
+                "Start-Process -FilePath 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe' -ArgumentList '--remote-debugging-port=9222','--user-data-dir=${workspaceFolder}/.vscode/edge-debug-profile','--no-first-run','--no-default-browser-check','http://localhost:8080/'"
+            ],
+            "dependsOn": "build-web",
+            "problemMatcher": []
+        },
+        {
             "label": "build",
             "command": "dotnet",
             "type": "process",
             "args": [
                 "build",
-                "${workspaceFolder}/CoreEssentials.Playground/CoreEssentials.Playground.csproj"
+                "${workspaceFolder}/core-essentials-monogame.sln"
             ],
             "problemMatcher": "$msCompile"
         },

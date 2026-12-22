@@ -145,10 +145,7 @@ public class SpriteComponent : EntityComponent, IDrawableComponent
             Owner.Position,
             AnimationFrame,
             Color,
-            Owner.Rotation,
-            Owner.Scale,
-            Effects,
-            LayerDepth
+            new SpriteDrawOptions(Owner.Rotation, Owner.Scale, Effects, LayerDepth)
         );
     }
 

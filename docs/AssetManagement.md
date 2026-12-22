@@ -215,7 +215,7 @@ CoreEssentials uses XML files for defining complex assets:
 
 ```xml
 <!-- Example sprite sheet XML (character_sheet.xml) -->
-<SpriteSheetData xmlns="http://schemas.coreessentials.monogame/2025/spritesheet">
+<SpriteSheetData xmlns="https://schemas.coreessentials.monogame/2025/spritesheet">
   <SourceType>texture2d</SourceType>
   <Source>character_malePerson_sheetHD</Source>
   <Grid>
@@ -233,7 +233,7 @@ CoreEssentials uses XML files for defining complex assets:
 
 ```xml
 <!-- Example sprite XML (character_sprite.xml) -->
-<SpriteData xmlns="http://schemas.coreessentials.monogame/2025/sprite">
+<SpriteData xmlns="https://schemas.coreessentials.monogame/2025/sprite">
   <SourceType>spritesheet</SourceType>
   <Source>character_sheet.xml</Source>
   <Size>
@@ -248,7 +248,7 @@ CoreEssentials uses XML files for defining complex assets:
 
 ```xml
 <!-- Example animated sprite XML (character_anim_walk.xml) -->
-<SpriteData xmlns="http://schemas.coreessentials.monogame/2025/sprite">
+<SpriteData xmlns="https://schemas.coreessentials.monogame/2025/sprite">
   <SourceType>spritesheet</SourceType>
   <Source>character_sheet.xml</Source>
   <Size>
@@ -264,7 +264,7 @@ CoreEssentials uses XML files for defining complex assets:
 
 ```xml
 <!-- Example sound effect XML (footstep1_sound.xml) -->
-<SoundData xmlns="http://schemas.coreessentials.monogame/2025/audio">
+<SoundData xmlns="https://schemas.coreessentials.monogame/2025/audio">
   <Source>footstep00</Source>
   <SourceType>soundeffect</SourceType>
   <Volume>1</Volume>
