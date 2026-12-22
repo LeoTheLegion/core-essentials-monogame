@@ -97,7 +97,7 @@ jobs:
       uses: actions/cache@v4
       with:
         path: ${{ github.workspace }}/../MonoGame/Artifacts/nuget
-        key: monogame-v3.8.7-preview.1-ci.1-${{ runner.os }}
+        key: monogame-v3.8.7-preview.1-ci.2-${{ runner.os }}
 
     - name: Clone MonoGame
       if: steps.monogame.outputs.cache-hit != 'true'
@@ -157,7 +157,7 @@ jobs:
       uses: actions/cache@v4
       with:
         path: ${{ github.workspace }}/../MonoGame/Artifacts/nuget
-        key: monogame-v3.8.7-preview.1-ci.1-${{ runner.os }}
+        key: monogame-v3.8.7-preview.1-ci.2-${{ runner.os }}
 
     - name: Clone MonoGame
       if: steps.monogame.outputs.cache-hit != 'true'
