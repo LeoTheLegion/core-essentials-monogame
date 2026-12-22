@@ -28,8 +28,10 @@ the desktop head.
 The WebGL2 runtime is packaged from the MonoGame source tree. `MONOGAME_PATH`
 is the single variable for this: it points at the MonoGame clone root. Clone
 it there and build the native browser-wasm runtime, then pack the three
-packages into `$env:MONOGAME_PATH\Artifacts\nuget`; restore reads that feed
-via `nuget.config`'s `%MONOGAME_PATH%\Artifacts\nuget` source. CI does this
+packages into `$env:MONOGAME_PATH/Artifacts/nuget`; restore reads that feed
+via `nuget.config`'s `%MONOGAME_PATH%/Artifacts/nuget` source. Forward slashes
+are required in the `nuget.config` feed value so the same config works on
+Windows and Linux CI. CI does this
 automatically: it clones MonoGame at fork tag `v3.8.7-preview.1-ci.1` from
 https://github.com/LeoTheLegion/MonoGame.git into `../MonoGame` and packs the
 same three packages into `$MONOGAME_PATH/Artifacts/nuget` (see
@@ -80,7 +82,7 @@ dotnet pack $env:MONOGAME_PATH\MonoGame.Framework\MonoGame.Framework.Native.cspr
 dotnet pack $env:MONOGAME_PATH\Tools\MonoGame.Content.Builder.Task\MonoGame.Content.Builder.Task.csproj -c Release -p:DisableNativeBuild=true -o "$env:MONOGAME_PATH\Artifacts\nuget"
 ```
 
-The repo's `nuget.config` points at `%MONOGAME_PATH%\Artifacts\nuget`, so
+The repo's `nuget.config` points at `%MONOGAME_PATH%/Artifacts/nuget`, so
 restore reads the packs from there. Once the official packages are published,
 delete the local feed entry and pin the `3.8.*-*` prerelease versions instead.
 
