@@ -25,22 +25,38 @@ the desktop head.
 
 ## Building the MonoGame runtime packages from source
 
-The WebGL2 runtime is packaged from the MonoGame source tree. Clone it next to
-this repo and build the native browser-wasm runtime, then pack the two packages
-and copy them into the local feed. CI does this automatically: it clones
-MonoGame at `v3.8.7-preview.1` into `../MonoGame` and packs the same three
-packages into `../local-nuget` (see `.github/workflows/ci.yml`). The local
-manual steps below are for building the packages by hand:
+The WebGL2 runtime is packaged from the MonoGame source tree. `MONOGAME_PATH`
+is the single variable for this: it points at the MonoGame clone root. Clone
+it there and build the native browser-wasm runtime, then pack the three
+packages into `$env:MONOGAME_PATH\Artifacts\nuget`; restore reads that feed
+via `nuget.config`'s `%MONOGAME_PATH%\Artifacts\nuget` source. CI does this
+automatically: it clones MonoGame at fork tag `v3.8.7-preview.1-ci.1` from
+https://github.com/LeoTheLegion/MonoGame.git into `../MonoGame` and packs the
+same three packages into `$MONOGAME_PATH/Artifacts/nuget` (see
+`.github/workflows/ci.yml`).
+The fork tag carries the YamlDotNet 18.1.2 fix for
+[GHSA-r5w3-c3gf-w53h](https://github.com/advisories/GHSA-r5w3-c3gf-w53h)
+(upstream PR [MonoGame/MonoGame#9676](https://github.com/MonoGame/MonoGame/pull/9676)).
+Submodules are required, so the clone uses `--recurse-submodules
+--shallow-submodules`. The local manual steps below are for building the
+packages by hand. First, set `MONOGAME_PATH` to the MonoGame source clone
+root (for the current session, or persistently for your user). If it is
+unset, restore fails with NU1301:
 
 ```powershell
-git clone --depth 1 --branch v3.8.7-preview.1 https://github.com/MonoGame/MonoGame.git C:\repo\MonoGame
-git -C C:\repo\MonoGame submodule update --init --recursive
+$env:MONOGAME_PATH = "C:\path\to\MonoGame"
+# Persistently:
+[Environment]::SetEnvironmentVariable("MONOGAME_PATH", "C:\path\to\MonoGame", "User")
+```
+
+```powershell
+git clone --depth 1 --branch v3.8.7-preview.1-ci.1 --recurse-submodules --shallow-submodules https://github.com/LeoTheLegion/MonoGame.git $env:MONOGAME_PATH
 
 # Native runtime: SDL2 + FAudio + mgruntime for Emscripten (wasm-tools ships
 # Emscripten; the CMake preset discovers it via DOTNET_ROOT).
 $env:Path = "C:\Program Files\CMake\bin;$env:LOCALAPPDATA\ninja;$env:Path"
 $env:DOTNET_ROOT = "C:\Program Files\dotnet"
-Set-Location C:\repo\MonoGame\native\monogame\browser-wasm
+Set-Location $env:MONOGAME_PATH\native\monogame\browser-wasm
 cmake --preset browser-wasm-release
 cmake --build --preset browser-wasm-release
 ```
@@ -50,28 +66,23 @@ The native build needs the built-in effect headers (`*.ogl.mgfxo.h`) in
 `build/BuildShaders/BuildShadersOGLTask.cs` in the MonoGame tree):
 
 ```powershell
-dotnet build C:\repo\MonoGame\Tools\MonoGame.Effect.Compiler\MonoGame.Effect.Compiler.csproj -c Release
+dotnet build $env:MONOGAME_PATH\Tools\MonoGame.Effect.Compiler\MonoGame.Effect.Compiler.csproj -c Release
 # For each .fx in MonoGame.Framework/Platform/Graphics/Effect/Resources:
-dotnet C:\repo\MonoGame\Artifacts\MonoGame.Effect.Compiler\Release\mgfxc.dll <file>.fx <name>.ogl.mgfxo.h /Profile:OpenGL
+dotnet $env:MONOGAME_PATH\Artifacts\MonoGame.Effect.Compiler\Release\mgfxc.dll <file>.fx <name>.ogl.mgfxo.h /Profile:OpenGL
 # Copy the generated headers into native/monogame/opengl, then rebuild the native preset.
 ```
 
-Then pack and stage the packages:
+Then pack the packages into the feed:
 
 ```powershell
-dotnet pack C:\repo\MonoGame\src\NuGetPackages\MonoGame.Runtime.Browser.WebGL2\MonoGame.Runtime.Browser.WebGL2.csproj -c Release
-dotnet pack C:\repo\MonoGame\MonoGame.Framework\MonoGame.Framework.Native.csproj -c Release -p:DisableNativeBuild=true
-dotnet pack C:\repo\MonoGame\Tools\MonoGame.Content.Builder.Task\MonoGame.Content.Builder.Task.csproj -c Release -p:DisableNativeBuild=true
-
-New-Item -ItemType Directory -Force C:\repo\local-nuget
-Copy-Item C:\repo\MonoGame\src\NuGetPackages\MonoGame.Runtime.Browser.WebGL2\bin\Release\*.nupkg C:\repo\local-nuget\
-Copy-Item C:\repo\MonoGame\Artifacts\MonoGame.Framework\Native\Release\MonoGame.Framework.Native.*.nupkg C:\repo\local-nuget\
-Copy-Item C:\repo\MonoGame\Artifacts\MonoGame.Content.Builder.Task\Release\*.nupkg C:\repo\local-nuget\
+dotnet pack $env:MONOGAME_PATH\src\NuGetPackages\MonoGame.Runtime.Browser.WebGL2\MonoGame.Runtime.Browser.WebGL2.csproj -c Release -o "$env:MONOGAME_PATH\Artifacts\nuget"
+dotnet pack $env:MONOGAME_PATH\MonoGame.Framework\MonoGame.Framework.Native.csproj -c Release -p:DisableNativeBuild=true -o "$env:MONOGAME_PATH\Artifacts\nuget"
+dotnet pack $env:MONOGAME_PATH\Tools\MonoGame.Content.Builder.Task\MonoGame.Content.Builder.Task.csproj -c Release -p:DisableNativeBuild=true -o "$env:MONOGAME_PATH\Artifacts\nuget"
 ```
 
-The repo's `nuget.config` already points at `..\local-nuget`, relative to the
-repo. Once the official packages are published, delete the local feed entry and
-pin the `3.8.*-*` prerelease versions instead.
+The repo's `nuget.config` points at `%MONOGAME_PATH%\Artifacts\nuget`, so
+restore reads the packs from there. Once the official packages are published,
+delete the local feed entry and pin the `3.8.*-*` prerelease versions instead.
 
 ## Project layout
 

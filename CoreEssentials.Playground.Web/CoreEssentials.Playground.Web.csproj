@@ -21,7 +21,7 @@
 
   <!-- MonoGame 3.8.7-preview.1 WebGL2 runtime + content builder. The official
        packages are not yet published to nuget.org; these versions come from the
-       local feed at C:\repo\local-nuget (built from C:\repo\MonoGame @ v3.8.7-preview.1).
+       local feed at %MONOGAME_PATH%\Artifacts\nuget (built from the MonoGame clone at MONOGAME_PATH).
        See docs/WebGL2.md. -->
   <ItemGroup>
     <PackageReference Include="MonoGame.Framework.Native" Version="3.8.3.1" />
