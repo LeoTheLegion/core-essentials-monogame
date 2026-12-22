@@ -163,6 +163,112 @@ namespace CoreEssentials.Tests.Asset
             Assert.Throws<InvalidOperationException>(() => _ = sheet.FrameOrigin);
         }
 
+        [Fact]
+        public void GetFrameSize_EmptyFrames_ReturnsZero()
+        {
+            var sheet = SetFrames(new SpriteSheet("sheet.xml"), Array.Empty<Rectangle>());
+
+            Assert.Equal(Vector2.Zero, sheet.GetFrameSize());
+        }
+
+        [Fact]
+        public void GetFrameAt_FramesMissing_Throws()
+        {
+            var sheet = new SpriteSheet("sheet.xml");
+            SetMetadata(sheet, rows: 1, columns: 1);
+
+            Assert.Throws<InvalidOperationException>(() => sheet.GetFrameAt(0, 0));
+        }
+
+        [Fact]
+        public void GetFrameAt_GridMissing_Throws()
+        {
+            var sheet = new SpriteSheet("sheet.xml");
+            SetMetadata(sheet, rows: 0, columns: 0, withGrid: false);
+            SetFrames(sheet, new[] { new Rectangle(0, 0, 8, 8) });
+
+            Assert.Throws<InvalidOperationException>(() => sheet.GetFrameAt(0, 0));
+        }
+
+        [Fact]
+        public void GetFrameAt_ReturnsIndexedFrame()
+        {
+            var sheet = new SpriteSheet("sheet.xml");
+            SetMetadata(sheet, rows: 2, columns: 2);
+            SetFrames(sheet, new[]
+            {
+                new Rectangle(0, 0, 8, 8), new Rectangle(8, 0, 8, 8),
+                new Rectangle(0, 8, 8, 8), new Rectangle(8, 8, 8, 8)
+            });
+
+            Assert.Equal(new Rectangle(8, 8, 8, 8), sheet.GetFrameAt(1, 1));
+        }
+
+        [Fact]
+        public void GetFrame_OutOfRange_Throws()
+        {
+            var sheet = SetFrames(new SpriteSheet("sheet.xml"), new[] { new Rectangle(0, 0, 8, 8) });
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => sheet.GetFrame(-1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => sheet.GetFrame(1));
+        }
+
+        [Fact]
+        public void GetFrame_ReturnsFrame()
+        {
+            var sheet = SetFrames(new SpriteSheet("sheet.xml"), new[] { new Rectangle(4, 6, 8, 8) });
+
+            Assert.Equal(new Rectangle(4, 6, 8, 8), sheet.GetFrame(0));
+        }
+
+        [Fact]
+        public void RowsColumns_ReturnGridDimensions()
+        {
+            var sheet = new SpriteSheet("sheet.xml");
+            SetMetadata(sheet, rows: 3, columns: 4);
+
+            Assert.Equal(3, sheet.Rows);
+            Assert.Equal(4, sheet.Columns);
+        }
+
+        [Fact]
+        public void Columns_GridMissing_Throws()
+        {
+            var sheet = new SpriteSheet("sheet.xml");
+            SetMetadata(sheet, rows: 0, columns: 0, withGrid: false);
+
+            Assert.Throws<InvalidOperationException>(() => _ = sheet.Columns);
+        }
+
+        [Fact]
+        public void FrameOrigin_ReturnsMetadataOrigin()
+        {
+            var sheet = new SpriteSheet("sheet.xml");
+            SetMetadata(sheet, rows: 1, columns: 1);
+            SetOrigin(sheet, 5f, 6f);
+
+            Assert.Equal(new Vector2(5, 6), sheet.FrameOrigin);
+        }
+
+        [Fact]
+        public void Unload_NullContentManager_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => new SpriteSheet("sheet.xml").Unload(null!));
+        }
+
+        [Fact]
+        public void Unload_ClearsFramesAndMetadata()
+        {
+            var sheet = new SpriteSheet("sheet.xml");
+            SetMetadata(sheet, rows: 1, columns: 1);
+            SetFrames(sheet, new[] { new Rectangle(0, 0, 8, 8) });
+
+            sheet.Unload(new MockContentManager());
+
+            Assert.Throws<InvalidOperationException>(() => sheet.GetFrameCount());
+            Assert.Throws<InvalidOperationException>(() => _ = sheet.Rows);
+        }
+
         // ── Reflection helpers (match the existing codebase convention of driving private state) ──
 
         private static SpriteSheet SetFrames(SpriteSheet sheet, Rectangle[]? frames)

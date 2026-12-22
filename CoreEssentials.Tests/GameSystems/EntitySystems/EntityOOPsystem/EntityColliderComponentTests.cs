@@ -572,23 +572,3 @@ public class ColliderComponentTests : IDisposable
         Assert.Equal(new Vector2(3f, 5f), component.Size);
     }
 }
-
-/// <summary>
-/// Minimal Scene subclass for testing game system registration.
-/// </summary>
-public class SceneWrapper : CoreEssentials.Scenes.Scene
-{
-    protected override GameSystem[] LoadGameSystems() => Array.Empty<GameSystem>();
-
-    protected override IEnumerator OnStartCoroutine()
-    {
-        yield break;
-    }
-
-    public void AddGameSystem(CoreEssentials.GameSystems.GameSystem system)
-    {
-        var method = typeof(CoreEssentials.Scenes.Scene).GetMethod("AddGameSystem",
-            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-        method!.Invoke(this, new object[] { system });
-    }
-}

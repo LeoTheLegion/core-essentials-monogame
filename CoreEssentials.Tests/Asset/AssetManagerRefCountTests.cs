@@ -109,13 +109,5 @@ namespace CoreEssentials.Tests.Assets
             public override void Unload(IContentManager contentManager) { }
         }
 
-        private sealed class MockContentManager : IContentManager
-        {
-            private readonly System.Collections.Generic.HashSet<string> _unloaded = new();
-
-            public T Load<T>(string assetName) => default!;
-            public void Unload(string assetName) => _unloaded.Add(assetName);
-            public bool IsUnloaded(string assetName) => _unloaded.Contains(assetName);
-        }
     }
 }

@@ -90,6 +90,43 @@ namespace CoreEssentials.Tests
         }
         
         [Fact]
+        public void Load_SetsFontProperty()
+        {
+            var asset = new FontAsset("testfont");
+            var mockContentManager = new MockContentManager();
+            mockContentManager.AddAsset<SpriteFont>("testfont", MockSpriteFont.Instance);
+
+            asset.Load(mockContentManager);
+
+            Assert.Same(MockSpriteFont.Instance, asset.Font);
+        }
+
+        [Fact]
+        public void Unload_ClearsFontProperty()
+        {
+            var asset = new FontAsset("testfont");
+            var mockContentManager = new MockContentManager();
+            mockContentManager.AddAsset<SpriteFont>("testfont", MockSpriteFont.Instance);
+            asset.Load(mockContentManager);
+
+            asset.Unload(mockContentManager);
+
+            Assert.Null(asset.Font);
+            Assert.True(mockContentManager.IsUnloaded("testfont"));
+        }
+
+        [Fact]
+        public void Unload_BeforeLoad_DoesNotCallContentManager()
+        {
+            var asset = new FontAsset("testfont");
+            var mockContentManager = new MockContentManager();
+
+            asset.Unload(mockContentManager);
+
+            Assert.False(mockContentManager.IsUnloaded("testfont"));
+        }
+
+        [Fact]
         public void MeasureString_ThrowsWhenFontNotLoaded()
         {
             // Arrange
@@ -201,31 +238,5 @@ namespace CoreEssentials.Tests
         }
         
         public new SpriteFont Font => _mockFont!;
-    }
-    
-    // Static holder for a mock SpriteFont instance
-    public static class MockSpriteFont
-    {
-        public static readonly SpriteFont Instance;
-        
-        static MockSpriteFont()
-        {
-            // Create a SpriteFont without calling the constructor
-            Instance = (SpriteFont)RuntimeHelpers.GetUninitializedObject(typeof(SpriteFont));
-            
-            // Use reflection to set up a MeasureString method
-            var measureStringMethod = new Func<string, Vector2>(_ => new Vector2(10, 20));
-            
-            // We need to use reflection to set private fields in the SpriteFont class
-            // This approach is brittle and depends on internal details of MonoGame SpriteFont
-            // but it's necessary for testing without a real SpriteFont instance
-            var field = typeof(SpriteFont).GetField("_measureStringMethod", 
-                BindingFlags.NonPublic | BindingFlags.Instance);
-            
-            if (field != null)
-            {
-                field.SetValue(Instance, measureStringMethod);
-            }
-        }
     }
 }
