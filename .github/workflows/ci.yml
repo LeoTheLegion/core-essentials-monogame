@@ -1,11 +1,89 @@
 name: Build and Test
 
 on:
-  push:
-    branches: [ main, master ]
+  pull_request:
+    branches: [ development, main, master ]
+    types: [ opened, synchronize, reopened, ready_for_review ]
+    paths-ignore:
+      - 'docs/**'
+      - 'changelog/**'
+      - '**/*.md'
+  workflow_call:
+
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  version-check:
+    if: github.event_name != 'pull_request' || github.base_ref == 'main' || github.base_ref == 'master'
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - name: Validate version
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+      run: |
+        VERSION=$(grep -oP '(?<=<Version>)[^<]+' CoreEssentials/CoreEssentials.csproj)
+        if [ -z "$VERSION" ]; then
+          echo "::error::Could not extract version from CoreEssentials/CoreEssentials.csproj"
+          exit 1
+        fi
+        if [ ! -f "changelog/changelog_v$VERSION.md" ]; then
+          echo "::error::Missing changelog/changelog_v$VERSION.md for version $VERSION"
+          exit 1
+        fi
+        git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null 2>&1
+        RC=$?
+        if [ "$RC" -eq 0 ]; then
+          # Tag exists on origin: only fail if a GitHub release already exists for it.
+          # Without a release, the tag may be (re)created/moved by the release workflow.
+          if gh release view "v$VERSION" --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo "::error::Release v$VERSION already exists. Bump <Version> in CoreEssentials/CoreEssentials.csproj."
+            exit 1
+          fi
+          echo "Tag v$VERSION exists on origin but no release exists yet; proceeding."
+        elif [ "$RC" -ne 1 ]; then
+          echo "::error::git ls-remote failed for refs/tags/v$VERSION (exit code $RC)"
+          exit 1
+        fi
+
+    - name: Validate version bump on pull request
+      if: github.event_name == 'pull_request'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+      run: |
+        VERSION=$(grep -oP '(?<=<Version>)[^<]+' CoreEssentials/CoreEssentials.csproj)
+        git fetch origin "${{ github.base_ref }}"
+        BASE_VERSION=$(git show "origin/${{ github.base_ref }}:CoreEssentials/CoreEssentials.csproj" | grep -oP '(?<=<Version>)[^<]+')
+        if [ -z "$BASE_VERSION" ]; then
+          echo "::error::Could not extract version from ${{ github.base_ref }}:CoreEssentials/CoreEssentials.csproj"
+          exit 1
+        fi
+        if [ "$VERSION" = "$BASE_VERSION" ]; then
+          if gh release view "v$VERSION" --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo "::error::Release v$VERSION already exists. Bump <Version> in CoreEssentials/CoreEssentials.csproj."
+            exit 1
+          fi
+          echo "Version $VERSION was not bumped from ${{ github.base_ref }} (version $BASE_VERSION), but no release for v$VERSION exists yet; proceeding."
+        fi
+
   build:
+    needs: version-check
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && (needs.version-check.result == 'success' || needs.version-check.result == 'skipped')
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -18,6 +96,12 @@ jobs:
       uses: actions/setup-dotnet@v4
       with:
         dotnet-version: 10.0.x
+
+    - name: Cache NuGet packages
+      uses: actions/cache@v4
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
 
     - name: Restore dependencies
       run: dotnet restore CoreEssentials/CoreEssentials.csproj
@@ -39,6 +123,8 @@ jobs:
         if-no-files-found: error
         
   test:
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.build.result == 'success'
+    timeout-minutes: 20
     runs-on: windows-latest
     needs: build
     permissions:
@@ -53,31 +139,44 @@ jobs:
       with:
         dotnet-version: 10.0.x
 
+    - name: Cache NuGet packages
+      uses: actions/cache@v4
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+
     - name: Restore local tools (mgcb)
       run: |
-        # Restore the MGCB local tool manifests sequentially, before the build.
+        # Restore the MGCB local tool manifest sequentially, before the build.
         # Without this, the per-project `dotnet tool restore` calls triggered by
         # MonoGame.Content.Builder.Task run in parallel on a fresh runner and race
         # on extracting dotnet-mgcb from the NuGet cache (file lock -> MSB3073).
-        foreach ($dir in @('CoreEssentials', 'CoreEssentials.Playground', 'CoreEssentials.Tests')) {
-          Push-Location $dir
-          dotnet tool restore
-          Pop-Location
-        }
+        Push-Location CoreEssentials.Tests
+        dotnet tool restore
+        Pop-Location
 
     - name: Restore dependencies
-      run: dotnet restore
+      run: |
+        dotnet restore CoreEssentials.Tests/CoreEssentials.Tests.csproj
+        dotnet restore CoreEssentials.Playground.Tests/CoreEssentials.Playground.Tests.csproj
 
     - name: Build
-      run: dotnet build --no-restore -c Release
+      run: |
+        dotnet build CoreEssentials.Tests/CoreEssentials.Tests.csproj --no-restore -c Release
+        dotnet build CoreEssentials.Playground.Tests/CoreEssentials.Playground.Tests.csproj --no-restore -c Release
 
-    - name: Test
-      run: dotnet test CoreEssentials.Tests/ --no-build -c Release --logger "trx;LogFileName=test-results.trx"
+    - name: Test CoreEssentials.Tests
+      run: dotnet test CoreEssentials.Tests/CoreEssentials.Tests.csproj --no-build -c Release --logger "trx;LogFileName=core-essentials-tests.trx"
+
+    - name: Test CoreEssentials.Playground.Tests
+      run: dotnet test CoreEssentials.Playground.Tests/CoreEssentials.Playground.Tests.csproj --no-build -c Release --logger "trx;LogFileName=playground-tests.trx"
 
     - name: Upload test results
       uses: actions/upload-artifact@v4
       if: always()
       with:
         name: test-results
-        path: CoreEssentials.Tests/TestResults/*.trx
+        path: |
+          CoreEssentials.Tests/TestResults/*.trx
+          CoreEssentials.Playground.Tests/TestResults/*.trx
         retention-days: 7

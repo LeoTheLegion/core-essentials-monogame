@@ -21,8 +21,8 @@
 
   <!-- MonoGame 3.8.7-preview.1 WebGL2 runtime + content builder. The official
        packages are not yet published to nuget.org; these versions come from the
-       local feed at C:\repo\local-nuget (built from C:\repo\MonoGame @ v3.8.7-preview.1).
-       See docs/WebGL2.md. -->
+       local feed at %MONOGAME_PATH%\Artifacts\nuget (built from the MonoGame clone at MONOGAME_PATH),
+       configured in CoreEssentials.Playground.Web/nuget.config. See docs/WebGL2.md. -->
   <ItemGroup>
     <PackageReference Include="MonoGame.Framework.Native" Version="3.8.3.1" />
     <PackageReference Include="MonoGame.Runtime.Browser.WebGL2" Version="3.8.3.1" />
@@ -34,7 +34,7 @@
        line, which overrides the /platform in Content.mgcb. -->
   <PropertyGroup>
     <AutoRestoreMGCBTool>false</AutoRestoreMGCBTool>
-    <MGCBCommand>"C:\repo\MonoGame\Artifacts\MonoGame.Content.Builder\Release\mgcb.dll"</MGCBCommand>
+    <MGCBCommand>"$(MONOGAME_PATH)\Artifacts\MonoGame.Content.Builder\Release\mgcb.dll"</MGCBCommand>
   </PropertyGroup>
 
   <ItemGroup>

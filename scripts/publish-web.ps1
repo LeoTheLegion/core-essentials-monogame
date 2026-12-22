@@ -4,9 +4,9 @@
 #
 # Prerequisites (see docs/WebGL2.md):
 #   - .NET 10 SDK + `dotnet workload install wasm-tools`
-#   - MonoGame source at C:\repo\MonoGame @ v3.8.7-preview.1 with the
-#     browser-wasm native runtime built and the WebGL2 runtime packages
-#     packed into C:\repo\local-nuget (nuget.config points there).
+#   - MonoGame source at $env:MONOGAME_PATH with the browser-wasm native
+#     runtime built and the WebGL2 runtime packages packed into
+#     $env:MONOGAME_PATH\Artifacts\nuget (CoreEssentials.Playground.Web/nuget.config points there).
 #
 # Usage: ./scripts/publish-web.ps1 [-Configuration Debug|Release]
 param(
