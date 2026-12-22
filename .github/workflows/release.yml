@@ -76,7 +76,7 @@ jobs:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
         VERSION="${{ steps.get_version.outputs.VERSION }}"
-        VERSION_ID=$(gh api --paginate "/users/LeoTheLegion/packages/nuget/CoreEssentials-MonoGame/versions" --jq --arg v "$VERSION" '.[] | select(.name == $v) | .id' | head -n 1)
+        VERSION_ID=$(gh api --paginate "/users/LeoTheLegion/packages/nuget/CoreEssentials-MonoGame/versions" --jq '.[] | select(.name == "'"$VERSION"'") | .id' | head -n 1)
         if [ -n "$VERSION_ID" ]; then
           echo "Deleting existing GitHub Packages version $VERSION (id: $VERSION_ID)"
           gh api --method DELETE "/users/LeoTheLegion/packages/nuget/CoreEssentials-MonoGame/versions/$VERSION_ID" || true
@@ -206,6 +206,7 @@ jobs:
     permissions:
       contents: write
       id-token: write
+      packages: read
 
     steps:
     - name: Checkout code
