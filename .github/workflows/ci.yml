@@ -105,6 +105,7 @@ jobs:
 
     - name: Pack MonoGame packages
       if: steps.monogame.outputs.cache-hit != 'true'
+      shell: bash
       run: |
         dotnet pack ../MonoGame/src/NuGetPackages/MonoGame.Runtime.Browser.WebGL2/MonoGame.Runtime.Browser.WebGL2.csproj -c Release -o "$MONOGAME_PATH/Artifacts/nuget"
         dotnet pack ../MonoGame/MonoGame.Framework/MonoGame.Framework.Native.csproj -c Release -p:DisableNativeBuild=true -o "$MONOGAME_PATH/Artifacts/nuget"
@@ -146,6 +147,9 @@ jobs:
       with:
         dotnet-version: 10.0.x
 
+    - name: Install wasm-tools workload
+      run: dotnet workload install wasm-tools
+
     - name: Cache NuGet packages
       uses: actions/cache@v4
       with:
@@ -165,6 +169,7 @@ jobs:
 
     - name: Pack MonoGame packages
       if: steps.monogame.outputs.cache-hit != 'true'
+      shell: bash
       run: |
         dotnet pack ../MonoGame/src/NuGetPackages/MonoGame.Runtime.Browser.WebGL2/MonoGame.Runtime.Browser.WebGL2.csproj -c Release -o "$MONOGAME_PATH/Artifacts/nuget"
         dotnet pack ../MonoGame/MonoGame.Framework/MonoGame.Framework.Native.csproj -c Release -p:DisableNativeBuild=true -o "$MONOGAME_PATH/Artifacts/nuget"
