@@ -34,7 +34,7 @@
        line, which overrides the /platform in Content.mgcb. -->
   <PropertyGroup>
     <AutoRestoreMGCBTool>false</AutoRestoreMGCBTool>
-    <MGCBCommand>"C:\repo\MonoGame\Artifacts\MonoGame.Content.Builder\Release\mgcb.dll"</MGCBCommand>
+    <MGCBCommand>"$(MONOGAME_PATH)\Artifacts\MonoGame.Content.Builder\Release\mgcb.dll"</MGCBCommand>
   </PropertyGroup>
 
   <ItemGroup>
