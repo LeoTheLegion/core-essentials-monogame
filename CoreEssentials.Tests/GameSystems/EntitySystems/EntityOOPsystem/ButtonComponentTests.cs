@@ -49,6 +49,8 @@ public class ButtonComponentTests
         Assert.Equal("", component.BackgroundAsset);
         Assert.Equal(Color.White, component.BackgroundColor);
         Assert.Equal("Fonts/base", component.FontAsset);
+        Assert.Equal(TextHorizontalAlignment.Center, component.TextHorizontalAlignment);
+        Assert.Equal(TextVerticalAlignment.Center, component.TextVerticalAlignment);
     }
 
     [Fact]
@@ -111,7 +113,70 @@ public class ButtonComponentTests
         Assert.Empty(target.Textures);
         var draw = Assert.Single(font.Draws);
         Assert.Equal("OK", draw.Text);
-        Assert.Equal(new Vector2(10, 20), draw.Position);
+        // Centered by default in the (36, 28) plate: (10 + 8, 20 + 4).
+        Assert.Equal(new Vector2(18, 24), draw.Position);
+    }
+
+    [Fact]
+    public void Draw_TextLeftTop_KeepsTopLeftPosition()
+    {
+        var entity = new TestEntity { Position = new Vector2(10, 20) };
+        var font = new FakeFont();
+        var component = entity.AddComponent(new RecordingButton
+        {
+            Font = font,
+            FontAsset = "Fonts/base",
+            TextHorizontalAlignment = TextHorizontalAlignment.Left,
+            TextVerticalAlignment = TextVerticalAlignment.Top,
+        });
+        component.Text = "OK";
+
+        var target = new RecordingDrawTarget();
+        component.Draw(target);
+
+        Assert.Equal(new Vector2(10, 20), Assert.Single(font.Draws).Position);
+    }
+
+    [Fact]
+    public void Draw_TextRightBottom_AlignsToPlateEdge()
+    {
+        var entity = new TestEntity { Position = new Vector2(10, 20) };
+        var font = new FakeFont();
+        var component = entity.AddComponent(new RecordingButton
+        {
+            Font = font,
+            FontAsset = "Fonts/base",
+            BackgroundTint = Color.Red,
+            TextHorizontalAlignment = TextHorizontalAlignment.Right,
+            TextVerticalAlignment = TextVerticalAlignment.Bottom,
+        });
+        component.Text = "OK"; // plate (36, 28), text (20, 20) -> offset (16, 8)
+
+        var target = new RecordingDrawTarget();
+        component.Draw(target);
+
+        Assert.Equal(new Vector2(26, 28), Assert.Single(font.Draws).Position);
+    }
+
+    [Fact]
+    public void Draw_TextCentered_WithBackgroundSprite()
+    {
+        var entity = new TestEntity { Position = new Vector2(10, 20) };
+        var font = new FakeFont();
+        var texture = (Texture2D)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Texture2D));
+        var component = entity.AddComponent(new RecordingButton
+        {
+            Font = font,
+            FontAsset = "Fonts/base",
+            BackgroundAsset = "Sprites/plate.xml",
+            BackgroundTexture = texture,
+        });
+        component.Text = "OK";
+
+        var target = new RecordingDrawTarget();
+        component.Draw(target);
+
+        Assert.Equal(new Vector2(18, 24), Assert.Single(font.Draws).Position);
     }
 
     [Fact]

@@ -10,6 +10,8 @@ CoreEssentials provides built-in entity components for rendering GUI widgets as 
 - `LabelComponent` — renders a text label at the entity's position
 - `ButtonComponent` — renders a clickable text button at the entity's position
 - `AnchorComponent` — pins an entity to an anchor point of its canvas (Unity RectTransform style)
+- `ContainerComponent` — groups show/hide for a panel-like subtree ([ContainerComponent.md](./ContainerComponent.md))
+- `StackComponent` — stacks children vertically or horizontally with padding and spacing ([StackComponent.md](./StackComponent.md))
 
 All live in the namespace `CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components.BuiltIn`.
 
@@ -280,6 +282,8 @@ public ButtonComponent(string text)
 | `Enabled` | `bool` | `true` | Whether the button receives input. |
 | `HorizontalAlignment` | `HorizontalAlignment` | `Left` | How the button is positioned inside its canvas (container semantics, see `LabelComponent`). |
 | `VerticalAlignment` | `VerticalAlignment` | `Top` | Same as above for the vertical axis. |
+| `TextHorizontalAlignment` | `TextHorizontalAlignment` | `Center` | How the text is aligned inside the button's box (`Left`/`Center`/`Right`). Distinct from `HorizontalAlignment`, which positions the widget on its canvas. |
+| `TextVerticalAlignment` | `TextVerticalAlignment` | `Center` | How the text is aligned inside the button's box (`Top`/`Center`/`Bottom`). Distinct from `VerticalAlignment`, which positions the widget on its canvas. |
 | `BackgroundTint` | `Color?` | `null` | Optional background box color. When `null` (default) the button renders with **no opaque background**, so a game-supplied back-plate shows through. When set, a solid box of that color is drawn behind the text in every state. Ignored while `BackgroundAsset` is set (the sprite wins). Live: setting it after attach updates the rendered widget immediately. See [Button background](#button-background). |
 | `BackgroundAsset` | `string?` | `null` | Sprite asset name drawn as the button's background, stretched to fill the widget in every state. When set it takes **precedence** over `BackgroundTint` and is tinted by `BackgroundColor`. When null/empty (default) the button falls back to its `BackgroundTint` behavior. See [Button background](#button-background). |
 | `BackgroundColor` | `Color` | `White` | Tint applied to `BackgroundAsset`. Only has an effect while a background sprite is assigned. |
@@ -304,6 +308,13 @@ var comp = menuButton.AddComponent<ButtonComponent>("Menu");
 comp.Clicked += () => SceneManager.LoadScene(new MainMenuScene());
 
 hudRoot.AddChild(menuButton);
+```
+
+Text is centered inside the button's box by default; set `TextHorizontalAlignment` / `TextVerticalAlignment` to change it:
+
+```csharp
+comp.TextHorizontalAlignment = TextHorizontalAlignment.Left;
+comp.TextVerticalAlignment = TextVerticalAlignment.Top;
 ```
 
 ## Fonts (Label and Button)

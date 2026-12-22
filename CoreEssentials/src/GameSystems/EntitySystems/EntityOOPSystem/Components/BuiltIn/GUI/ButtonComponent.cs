@@ -74,6 +74,12 @@ public class ButtonComponent : EntityComponent, IDrawableComponent
     /// </summary>
     public VerticalAlignment VerticalAlignment { get; set; } = VerticalAlignment.Top;
 
+    /// <summary>Gets or sets how the text is aligned inside the button's box, horizontally. Centered by default.</summary>
+    public TextHorizontalAlignment TextHorizontalAlignment { get; set; } = TextHorizontalAlignment.Center;
+
+    /// <summary>Gets or sets how the text is aligned inside the button's box, vertically. Centered by default.</summary>
+    public TextVerticalAlignment TextVerticalAlignment { get; set; } = TextVerticalAlignment.Center;
+
     /// <summary>
     /// Gets or sets an optional background tint. When null (the default), the button renders
     /// no opaque background box. When set, a solid background of that color is drawn behind the
@@ -224,7 +230,20 @@ public class ButtonComponent : EntityComponent, IDrawableComponent
             target.DrawRectangle(position, size, BackgroundTint.Value);
 
         if (_font != null && !string.IsNullOrEmpty(Text))
-            _font.Draw(target, Text, position, Color.White, Owner.Rotation, Owner.Scale, UiScale);
+            _font.Draw(target, Text, ResolveTextPosition(position, size), Color.White, Owner.Rotation, Owner.Scale, UiScale);
+    }
+
+    // Offsets text within the (scaled) background box; unchanged when the box is not larger than the text.
+    internal Vector2 ResolveTextPosition(Vector2 boxPosition, Vector2 boxSize)
+    {
+        var textSize = MeasuredSize * Owner!.Scale;
+        float fx = boxSize.X > textSize.X
+            ? TextHorizontalAlignment switch { TextHorizontalAlignment.Left => 0f, TextHorizontalAlignment.Right => 1f, _ => 0.5f }
+            : 0f;
+        float fy = boxSize.Y > textSize.Y
+            ? TextVerticalAlignment switch { TextVerticalAlignment.Top => 0f, TextVerticalAlignment.Bottom => 1f, _ => 0.5f }
+            : 0f;
+        return boxPosition + new Vector2((boxSize.X - textSize.X) * fx, (boxSize.Y - textSize.Y) * fy);
     }
 
     /// <summary>Window pixels per logical pixel for the current UI transform; 1 when unknown (tests, world-space).</summary>

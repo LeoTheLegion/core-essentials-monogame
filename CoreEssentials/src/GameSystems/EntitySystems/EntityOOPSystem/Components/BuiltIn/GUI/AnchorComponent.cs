@@ -42,10 +42,10 @@ public enum AnchorPreset
 ///
 /// The anchor rectangle depends on the space of the nearest canvas:
 /// <list type="bullet">
-/// <item>Screen-space canvas — the GUI viewport (<c>GUIManager.Width/Height</c>), so HUD
-/// elements survive window resizes.</item>
-/// <item>World-space canvas — the canvas's own <c>Width/Height</c> (falling back to the GUI
-/// viewport when unset), positioned relative to the canvas entity in world coordinates, so
+/// <item>Screen-space canvas — the game's <c>RenderResolution</c> (via
+/// <see cref="CanvasComponent.GetCanvasSize"/>), so HUD elements survive window resizes.</item>
+/// <item>World-space canvas — the canvas's own <c>Width/Height</c> (falling back to the
+/// render resolution when unset), positioned relative to the canvas entity in world coordinates, so
 /// anchored widgets can live inside a panel that moves around the world.</item>
 /// </list>
 ///

@@ -13,6 +13,28 @@ public enum HorizontalAlignment
     Stretch,
 }
 
+/// <summary>Horizontal alignment of text inside a button's box. Distinct from <see cref="HorizontalAlignment"/>, which positions the widget on its canvas.</summary>
+public enum TextHorizontalAlignment
+{
+    /// <summary>Align text to the left edge of the button's box.</summary>
+    Left,
+    /// <summary>Center text horizontally within the button's box.</summary>
+    Center,
+    /// <summary>Align text to the right edge of the button's box.</summary>
+    Right,
+}
+
+/// <summary>Vertical alignment of text inside a button's box. Distinct from <see cref="VerticalAlignment"/>, which positions the widget on its canvas.</summary>
+public enum TextVerticalAlignment
+{
+    /// <summary>Align text to the top edge of the button's box.</summary>
+    Top,
+    /// <summary>Center text vertically within the button's box.</summary>
+    Center,
+    /// <summary>Align text to the bottom edge of the button's box.</summary>
+    Bottom,
+}
+
 /// <summary>Vertical alignment of a GUI component within its canvas.</summary>
 public enum VerticalAlignment
 {

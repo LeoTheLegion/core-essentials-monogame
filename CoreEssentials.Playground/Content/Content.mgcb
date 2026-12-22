@@ -185,9 +185,6 @@
 #begin Scenes/HomeScene.xml
 /copy:Scenes/HomeScene.xml
 
-#begin layout/main.xml
-/copy:layout/main.xml
-
 #begin Audio/song1_sound.xml
 /copy:Audio/song1_sound.xml
 
