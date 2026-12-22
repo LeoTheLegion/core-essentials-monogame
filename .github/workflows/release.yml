@@ -84,14 +84,42 @@ jobs:
           echo "No existing GitHub Packages version $VERSION found."
         fi
 
-    - name: Push to GitHub Packages
+    - name: Push nupkg to GitHub Packages
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
+        set -euo pipefail
         dotnet nuget push "CoreEssentials/bin/Release/CoreEssentials-MonoGame.${{ steps.get_version.outputs.VERSION }}.nupkg" \
           --source https://nuget.pkg.github.com/LeoTheLegion/index.json \
-          --api-key ${{ secrets.GITHUB_TOKEN }}
+          --api-key "$GH_TOKEN" \
+          --verbosity detailed
+
+    - name: Push snupkg to GitHub Packages
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        set -euo pipefail
         dotnet nuget push "CoreEssentials/bin/Release/CoreEssentials-MonoGame.${{ steps.get_version.outputs.VERSION }}.snupkg" \
           --source https://nuget.pkg.github.com/LeoTheLegion/index.json \
-          --api-key ${{ secrets.GITHUB_TOKEN }}
+          --api-key "$GH_TOKEN" \
+          --verbosity detailed
+
+    - name: Verify packages on GitHub Packages
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        set -euo pipefail
+        VERSION="${{ steps.get_version.outputs.VERSION }}"
+        for EXT in nupkg snupkg; do
+          FILE="coreessentials-monogame.${VERSION}.${EXT}"
+          if ! curl --fail --location -o /dev/null \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            "https://nuget.pkg.github.com/LeoTheLegion/download/coreessentials-monogame/${VERSION}/${FILE}"; then
+            echo "::error::${FILE} not found on GitHub Packages after push"
+            exit 1
+          fi
+          echo "Verified ${FILE} on GitHub Packages"
+        done
 
     - name: Create and push tag
       env:
