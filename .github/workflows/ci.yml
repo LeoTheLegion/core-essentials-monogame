@@ -1,11 +1,23 @@
 name: Build and Test
 
 on:
-  push:
-    branches: [ main, master ]
+  pull_request:
+    branches: [ development, main, master ]
+    types: [ opened, synchronize, reopened, ready_for_review ]
+    paths-ignore:
+      - 'docs/**'
+      - 'changelog/**'
+      - '**/*.md'
+  workflow_call:
+
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -18,6 +30,30 @@ jobs:
       uses: actions/setup-dotnet@v4
       with:
         dotnet-version: 10.0.x
+
+    - name: Cache NuGet packages
+      uses: actions/cache@v4
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+
+    - name: Cache MonoGame packages
+      id: monogame
+      uses: actions/cache@v4
+      with:
+        path: ${{ github.workspace }}/../local-nuget
+        key: monogame-v3.8.7-preview.1-${{ runner.os }}
+
+    - name: Clone MonoGame
+      if: steps.monogame.outputs.cache-hit != 'true'
+      run: git clone --depth 1 --branch v3.8.7-preview.1 https://github.com/MonoGame/MonoGame.git ../MonoGame
+
+    - name: Pack MonoGame packages
+      if: steps.monogame.outputs.cache-hit != 'true'
+      run: |
+        dotnet pack ../MonoGame/src/NuGetPackages/MonoGame.Runtime.Browser.WebGL2/MonoGame.Runtime.Browser.WebGL2.csproj -c Release -o ../local-nuget
+        dotnet pack ../MonoGame/MonoGame.Framework/MonoGame.Framework.Native.csproj -c Release -p:DisableNativeBuild=true -o ../local-nuget
+        dotnet pack ../MonoGame/Tools/MonoGame.Content.Builder.Task/MonoGame.Content.Builder.Task.csproj -c Release -p:DisableNativeBuild=true -o ../local-nuget
 
     - name: Restore dependencies
       run: dotnet restore CoreEssentials/CoreEssentials.csproj
@@ -39,6 +75,8 @@ jobs:
         if-no-files-found: error
         
   test:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    timeout-minutes: 20
     runs-on: windows-latest
     needs: build
     permissions:
@@ -53,6 +91,30 @@ jobs:
       with:
         dotnet-version: 10.0.x
 
+    - name: Cache NuGet packages
+      uses: actions/cache@v4
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+
+    - name: Cache MonoGame packages
+      id: monogame
+      uses: actions/cache@v4
+      with:
+        path: ${{ github.workspace }}/../local-nuget
+        key: monogame-v3.8.7-preview.1-${{ runner.os }}
+
+    - name: Clone MonoGame
+      if: steps.monogame.outputs.cache-hit != 'true'
+      run: git clone --depth 1 --branch v3.8.7-preview.1 https://github.com/MonoGame/MonoGame.git ../MonoGame
+
+    - name: Pack MonoGame packages
+      if: steps.monogame.outputs.cache-hit != 'true'
+      run: |
+        dotnet pack ../MonoGame/src/NuGetPackages/MonoGame.Runtime.Browser.WebGL2/MonoGame.Runtime.Browser.WebGL2.csproj -c Release -o ../local-nuget
+        dotnet pack ../MonoGame/MonoGame.Framework/MonoGame.Framework.Native.csproj -c Release -p:DisableNativeBuild=true -o ../local-nuget
+        dotnet pack ../MonoGame/Tools/MonoGame.Content.Builder.Task/MonoGame.Content.Builder.Task.csproj -c Release -p:DisableNativeBuild=true -o ../local-nuget
+
     - name: Restore local tools (mgcb)
       run: |
         # Restore the MGCB local tool manifests sequentially, before the build.
@@ -66,7 +128,13 @@ jobs:
         }
 
     - name: Restore dependencies
-      run: dotnet restore
+      run: |
+        dotnet restore core-essentials-monogame.sln
+        dotnet restore CoreEssentials.Playground.Web/CoreEssentials.Playground.Web.csproj
+        dotnet restore CoreEssentials.Playground/CoreEssentials.Playground.csproj
+
+    - name: Restore test project
+      run: dotnet restore CoreEssentials.Tests/CoreEssentials.Tests.csproj
 
     - name: Build
       run: dotnet build --no-restore -c Release

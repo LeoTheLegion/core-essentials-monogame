@@ -27,7 +27,10 @@ the desktop head.
 
 The WebGL2 runtime is packaged from the MonoGame source tree. Clone it next to
 this repo and build the native browser-wasm runtime, then pack the two packages
-and copy them into the local feed:
+and copy them into the local feed. CI does this automatically: it clones
+MonoGame at `v3.8.7-preview.1` into `../MonoGame` and packs the same three
+packages into `../local-nuget` (see `.github/workflows/ci.yml`). The local
+manual steps below are for building the packages by hand:
 
 ```powershell
 git clone --depth 1 --branch v3.8.7-preview.1 https://github.com/MonoGame/MonoGame.git C:\repo\MonoGame
@@ -66,9 +69,9 @@ Copy-Item C:\repo\MonoGame\Artifacts\MonoGame.Framework\Native\Release\MonoGame.
 Copy-Item C:\repo\MonoGame\Artifacts\MonoGame.Content.Builder.Task\Release\*.nupkg C:\repo\local-nuget\
 ```
 
-The repo's `nuget.config` already points at `C:\repo\local-nuget`. Once the
-official packages are published, delete the local feed entry and pin the
-`3.8.*-*` prerelease versions instead.
+The repo's `nuget.config` already points at `..\local-nuget`, relative to the
+repo. Once the official packages are published, delete the local feed entry and
+pin the `3.8.*-*` prerelease versions instead.
 
 ## Project layout
 
