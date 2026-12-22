@@ -30,6 +30,9 @@ jobs:
 
     - name: Validate version
       shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
       run: |
         VERSION=$(grep -oP '(?<=<Version>)[^<]+' CoreEssentials/CoreEssentials.csproj)
         if [ -z "$VERSION" ]; then
@@ -43,8 +46,13 @@ jobs:
         git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null 2>&1
         RC=$?
         if [ "$RC" -eq 0 ]; then
-          echo "::error::Tag v$VERSION already exists on origin"
-          exit 1
+          # Tag exists on origin: only fail if a GitHub release already exists for it.
+          # Without a release, the tag may be (re)created/moved by the release workflow.
+          if gh release view "v$VERSION" --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo "::error::Release v$VERSION already exists. Bump <Version> in CoreEssentials/CoreEssentials.csproj."
+            exit 1
+          fi
+          echo "Tag v$VERSION exists on origin but no release exists yet; proceeding."
         elif [ "$RC" -ne 1 ]; then
           echo "::error::git ls-remote failed for refs/tags/v$VERSION (exit code $RC)"
           exit 1
