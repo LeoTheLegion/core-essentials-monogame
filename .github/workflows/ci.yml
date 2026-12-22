@@ -14,9 +14,6 @@ concurrency:
   group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-env:
-  MONOGAME_PATH: ${{ github.workspace }}/../MonoGame
-
 jobs:
   version-check:
     if: github.event_name != 'pull_request' || github.base_ref == 'main' || github.base_ref == 'master'
@@ -92,25 +89,6 @@ jobs:
         path: ~/.nuget/packages
         key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
 
-    - name: Cache MonoGame packages
-      id: monogame
-      uses: actions/cache@v4
-      with:
-        path: ${{ github.workspace }}/../MonoGame/Artifacts
-        key: monogame-v3.8.7-preview.1-ci.2-${{ runner.os }}
-
-    - name: Clone MonoGame
-      if: steps.monogame.outputs.cache-hit != 'true'
-      run: git clone --depth 1 --branch v3.8.7-preview.1-ci.1 --recurse-submodules --shallow-submodules https://github.com/LeoTheLegion/MonoGame.git ../MonoGame
-
-    - name: Pack MonoGame packages
-      if: steps.monogame.outputs.cache-hit != 'true'
-      shell: bash
-      run: |
-        dotnet pack ../MonoGame/src/NuGetPackages/MonoGame.Runtime.Browser.WebGL2/MonoGame.Runtime.Browser.WebGL2.csproj -c Release -o "$MONOGAME_PATH/Artifacts/nuget"
-        dotnet pack ../MonoGame/MonoGame.Framework/MonoGame.Framework.Native.csproj -c Release -p:DisableNativeBuild=true -o "$MONOGAME_PATH/Artifacts/nuget"
-        dotnet pack ../MonoGame/Tools/MonoGame.Content.Builder.Task/MonoGame.Content.Builder.Task.csproj -c Release -p:DisableNativeBuild=true -o "$MONOGAME_PATH/Artifacts/nuget"
-
     - name: Restore dependencies
       run: dotnet restore CoreEssentials/CoreEssentials.csproj
       
@@ -147,112 +125,44 @@ jobs:
       with:
         dotnet-version: 10.0.x
 
-    - name: Install wasm-tools workload
-      run: dotnet workload install wasm-tools
-
     - name: Cache NuGet packages
       uses: actions/cache@v4
       with:
         path: ~/.nuget/packages
         key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
 
-    - name: Cache MonoGame packages
-      id: monogame
-      uses: actions/cache@v4
-      with:
-        path: ${{ github.workspace }}/../MonoGame/Artifacts
-        key: monogame-v3.8.7-preview.1-ci.2-${{ runner.os }}
-
-    - name: Clone MonoGame
-      if: steps.monogame.outputs.cache-hit != 'true'
-      run: git clone --depth 1 --branch v3.8.7-preview.1-ci.1 --recurse-submodules --shallow-submodules https://github.com/LeoTheLegion/MonoGame.git ../MonoGame
-
-    - name: Setup premake
-      if: steps.monogame.outputs.cache-hit != 'true'
-      uses: abel0b/setup-premake@v2.4
-      with:
-        version: 5.0.0-beta2
-
-    - name: Setup MSBuild
-      if: steps.monogame.outputs.cache-hit != 'true'
-      uses: microsoft/setup-msbuild@v2
-
-    - name: Build browser-wasm native runtime
-      if: steps.monogame.outputs.cache-hit != 'true'
-      shell: pwsh
-      env:
-        DOTNET_ROOT: 'C:\Program Files\dotnet'
-      run: |
-        Set-Location (Join-Path $env:MONOGAME_PATH 'native\monogame\browser-wasm')
-        cmake --preset browser-wasm-release
-        if ($LASTEXITCODE -ne 0) { exit 1 }
-        cmake --build --preset browser-wasm-release
-        if ($LASTEXITCODE -ne 0) { exit 1 }
-
-    - name: Verify browser-wasm native files
-      if: steps.monogame.outputs.cache-hit != 'true'
-      shell: pwsh
-      run: |
-        $dir = Join-Path $env:MONOGAME_PATH 'Artifacts\native\mgruntime\webgl2\browser-wasm\Release'
-        foreach ($file in @('mgruntime.a', 'libSDL2.a', 'libFAudio.a')) {
-          if (-not (Test-Path (Join-Path $dir $file))) { exit 1 }
-        }
-
-    - name: Build native mgpipeline
-      if: steps.monogame.outputs.cache-hit != 'true'
-      shell: pwsh
-      run: |
-        $pipelineDir = Join-Path $env:MONOGAME_PATH 'native\pipeline'
-        Push-Location $pipelineDir
-        premake5 vs2022
-        msbuild pipeline.sln /p:Configuration=Release /p:Platform=x64
-        Pop-Location
-        $src = Join-Path $env:MONOGAME_PATH 'Artifacts\native\mgpipeline\windows\x64\Release\mgpipeline.dll'
-        if (-not (Test-Path $src)) { throw "mgpipeline.dll not found at $src" }
-        $destDir = Join-Path $env:MONOGAME_PATH 'Artifacts\MonoGame.Content.Builder\Release\runtimes\win-x64\native'
-        New-Item -ItemType Directory -Force -Path $destDir | Out-Null
-        Copy-Item $src -Destination $destDir -Force
-        Copy-Item $src -Destination (Join-Path $env:MONOGAME_PATH 'Artifacts\MonoGame.Content.Builder\Release') -Force
-
-    - name: Pack MonoGame packages
-      if: steps.monogame.outputs.cache-hit != 'true'
-      shell: bash
-      run: |
-        dotnet pack ../MonoGame/src/NuGetPackages/MonoGame.Runtime.Browser.WebGL2/MonoGame.Runtime.Browser.WebGL2.csproj -c Release -o "$MONOGAME_PATH/Artifacts/nuget"
-        dotnet pack ../MonoGame/MonoGame.Framework/MonoGame.Framework.Native.csproj -c Release -p:DisableNativeBuild=true -o "$MONOGAME_PATH/Artifacts/nuget"
-        dotnet pack ../MonoGame/Tools/MonoGame.Content.Builder.Task/MonoGame.Content.Builder.Task.csproj -c Release -p:DisableNativeBuild=true -o "$MONOGAME_PATH/Artifacts/nuget"
-
     - name: Restore local tools (mgcb)
       run: |
-        # Restore the MGCB local tool manifests sequentially, before the build.
+        # Restore the MGCB local tool manifest sequentially, before the build.
         # Without this, the per-project `dotnet tool restore` calls triggered by
         # MonoGame.Content.Builder.Task run in parallel on a fresh runner and race
         # on extracting dotnet-mgcb from the NuGet cache (file lock -> MSB3073).
-        foreach ($dir in @('CoreEssentials', 'CoreEssentials.Playground', 'CoreEssentials.Tests')) {
-          Push-Location $dir
-          dotnet tool restore
-          Pop-Location
-        }
+        Push-Location CoreEssentials.Tests
+        dotnet tool restore
+        Pop-Location
 
     - name: Restore dependencies
       run: |
-        dotnet restore core-essentials-monogame.sln
-        dotnet restore CoreEssentials.Playground.Web/CoreEssentials.Playground.Web.csproj
-        dotnet restore CoreEssentials.Playground/CoreEssentials.Playground.csproj
-
-    - name: Restore test project
-      run: dotnet restore CoreEssentials.Tests/CoreEssentials.Tests.csproj
+        dotnet restore CoreEssentials.Tests/CoreEssentials.Tests.csproj
+        dotnet restore CoreEssentials.Playground.Tests/CoreEssentials.Playground.Tests.csproj
 
     - name: Build
-      run: dotnet build --no-restore -c Release
+      run: |
+        dotnet build CoreEssentials.Tests/CoreEssentials.Tests.csproj --no-restore -c Release
+        dotnet build CoreEssentials.Playground.Tests/CoreEssentials.Playground.Tests.csproj --no-restore -c Release
 
-    - name: Test
-      run: dotnet test CoreEssentials.Tests/ --no-build -c Release --logger "trx;LogFileName=test-results.trx"
+    - name: Test CoreEssentials.Tests
+      run: dotnet test CoreEssentials.Tests/CoreEssentials.Tests.csproj --no-build -c Release --logger "trx;LogFileName=core-essentials-tests.trx"
+
+    - name: Test CoreEssentials.Playground.Tests
+      run: dotnet test CoreEssentials.Playground.Tests/CoreEssentials.Playground.Tests.csproj --no-build -c Release --logger "trx;LogFileName=playground-tests.trx"
 
     - name: Upload test results
       uses: actions/upload-artifact@v4
       if: always()
       with:
         name: test-results
-        path: CoreEssentials.Tests/TestResults/*.trx
+        path: |
+          CoreEssentials.Tests/TestResults/*.trx
+          CoreEssentials.Playground.Tests/TestResults/*.trx
         retention-days: 7

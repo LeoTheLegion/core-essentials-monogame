@@ -6,7 +6,7 @@
 #   - .NET 10 SDK + `dotnet workload install wasm-tools`
 #   - MonoGame source at $env:MONOGAME_PATH with the browser-wasm native
 #     runtime built and the WebGL2 runtime packages packed into
-#     $env:MONOGAME_PATH\Artifacts\nuget (nuget.config points there).
+#     $env:MONOGAME_PATH\Artifacts\nuget (CoreEssentials.Playground.Web/nuget.config points there).
 #
 # Usage: ./scripts/publish-web.ps1 [-Configuration Debug|Release]
 param(

@@ -45,7 +45,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CoreEssentials\CoreEssentials.csproj" />
-    <ProjectReference Include="..\CoreEssentials.Playground\CoreEssentials.Playground.csproj" />
+    <ProjectReference Include="..\CoreEssentials.Tests.Shared\CoreEssentials.Tests.Shared.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Update="xunit.runner.json">

@@ -198,6 +198,146 @@ namespace CoreEssentials.Tests.Asset
             Assert.Equal(1f / 20f, sprite.FrameRate, FrameRatePrecision);
         }
 
+        [Fact]
+        public void DrawFrame_WithoutMetadata_Throws()
+        {
+            var sprite = new Sprite("sprite.xml");
+
+            Assert.Throws<InvalidOperationException>(() =>
+                sprite.DrawFrame(null!, Vector2.Zero, 0, Color.White, new SpriteDrawOptions()));
+        }
+
+        [Fact]
+        public void DrawFrame_UnknownSourceType_Throws()
+        {
+            var sprite = new Sprite("sprite.xml")
+            {
+                TestMetaData = new Sprite.SpriteMeta { SourceType = "video" }
+            };
+
+            var ex = Assert.Throws<InvalidOperationException>(() =>
+                sprite.DrawFrame(null!, Vector2.Zero, 0, Color.White, new SpriteDrawOptions()));
+
+            Assert.Contains("Unknown source type", ex.Message);
+        }
+
+        [Fact]
+        public void DrawFrame_SpriteSheetWithoutSheet_Throws()
+        {
+            var sprite = new Sprite("sprite.xml")
+            {
+                TestMetaData = new Sprite.SpriteMeta { SourceType = "spritesheet" },
+                TestFrames = new[] { 0 }
+            };
+
+            Assert.Throws<InvalidOperationException>(() =>
+                sprite.DrawFrame(null!, Vector2.Zero, 0, Color.White, new SpriteDrawOptions()));
+        }
+
+        [Fact]
+        public void DrawFrame_SpriteSheetEmptyFrames_Throws()
+        {
+            var sprite = new Sprite("sprite.xml")
+            {
+                TestMetaData = new Sprite.SpriteMeta { SourceType = "spritesheet" },
+                TestSpriteSheet = new SpriteSheet("sheet.xml"),
+                TestFrames = Array.Empty<int>()
+            };
+
+            Assert.Throws<InvalidOperationException>(() =>
+                sprite.DrawFrame(null!, Vector2.Zero, 0, Color.White, new SpriteDrawOptions()));
+        }
+
+        [Fact]
+        public void DrawFrame_SpriteSheetFrameOutOfRange_Throws()
+        {
+            var sprite = new Sprite("sprite.xml")
+            {
+                TestMetaData = new Sprite.SpriteMeta { SourceType = "spritesheet" },
+                TestSpriteSheet = new SpriteSheet("sheet.xml"),
+                TestFrames = new[] { 0, 1 }
+            };
+
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                sprite.DrawFrame(null!, Vector2.Zero, 2, Color.White, new SpriteDrawOptions()));
+        }
+
+        [Fact]
+        public void DrawFrame_Texture2DWithoutTexture_Throws()
+        {
+            var sprite = new Sprite("sprite.xml")
+            {
+                TestMetaData = new Sprite.SpriteMeta { SourceType = "texture2d" }
+            };
+
+            Assert.Throws<InvalidOperationException>(() =>
+                sprite.DrawFrame(null!, Vector2.Zero, 0, Color.White, new SpriteDrawOptions()));
+        }
+
+        [Fact]
+        public void GetSize_SpriteSheetWithSheet_ReturnsFrameSize()
+        {
+            var sprite = new Sprite("sprite.xml")
+            {
+                TestMetaData = new Sprite.SpriteMeta { SourceType = "spritesheet" },
+                TestSpriteSheet = new SpriteSheet("sheet.xml")
+            };
+            typeof(SpriteSheet).GetField("_frames", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+                .SetValue(sprite.TestSpriteSheet, new[] { new Rectangle(0, 0, 16, 24) });
+
+            Assert.Equal(new Vector2(16, 24), sprite.GetSize());
+        }
+
+        [Fact]
+        public void GetOrigin_SpriteSheetWithSheet_ReturnsFrameOrigin()
+        {
+            var sprite = new Sprite("sprite.xml")
+            {
+                TestMetaData = new Sprite.SpriteMeta { SourceType = "spritesheet" },
+                TestSpriteSheet = new SpriteSheet("sheet.xml")
+            };
+            var metaType = typeof(SpriteSheet).GetNestedType("SpriteSheetMetadata", System.Reflection.BindingFlags.NonPublic)!;
+            var meta = Activator.CreateInstance(metaType);
+            var originType = typeof(SpriteSheet).GetNestedType("Origin", System.Reflection.BindingFlags.NonPublic)!;
+            var origin = Activator.CreateInstance(originType);
+            originType.GetProperty("X")!.SetValue(origin, 3f);
+            originType.GetProperty("Y")!.SetValue(origin, 4f);
+            metaType.GetProperty("Origin")!.SetValue(meta, origin);
+            typeof(SpriteSheet).GetField("_metaData", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+                .SetValue(sprite.TestSpriteSheet, meta);
+
+            Assert.Equal(new Vector2(3, 4), sprite.GetOrigin());
+        }
+
+        [Fact]
+        public void Load_NonXmlName_ThrowsUnsupportedFormat()
+        {
+            var ex = Assert.Throws<InvalidOperationException>(() => new Sprite("sprite.png").Load(new MockContentManager()));
+
+            Assert.Contains("Unsupported sprite data format", ex.Message);
+        }
+
+        [Fact]
+        public void Load_NullContentManager_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => new Sprite("sprite.xml").Load(null!));
+        }
+
+        [Fact]
+        public void Unload_ClearsMetadataAndFrames()
+        {
+            var sprite = new Sprite("sprite.xml")
+            {
+                TestMetaData = new Sprite.SpriteMeta { SourceType = "texture2d" },
+                TestFrames = new[] { 0 }
+            };
+
+            sprite.Unload(new MockContentManager());
+
+            Assert.Null(sprite.Frames);
+            Assert.Throws<InvalidOperationException>(() => sprite.GetSize());
+        }
+
         // Number of decimal places to ignore when comparing computed frame-rate floats.
         private const int FrameRatePrecision = 5;
     }

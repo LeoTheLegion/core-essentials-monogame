@@ -75,38 +75,4 @@ namespace CoreEssentials.Tests.Asset
             Assert.True(mockContentManager.IsUnloaded(TestEffectName));
         }
     }
-
-    // Mock IContentManager for testing purposes
-    public class MockContentManager : IContentManager
-    {
-        private readonly System.Collections.Generic.Dictionary<string, object> _loadedAssets = new();
-        private readonly System.Collections.Generic.HashSet<string> _unloadedAssets = new();
-
-        public T Load<T>(string assetName)
-        {
-            _loadedAssets[assetName] = typeof(T) == typeof(Effect) ? FakeEffect.Instance : default!;
-            return (T)_loadedAssets[assetName];
-        }
-
-        public void Unload(string assetName)
-        {
-            if (_loadedAssets.ContainsKey(assetName))
-            {
-                _loadedAssets.Remove(assetName);
-                _unloadedAssets.Add(assetName);
-            }
-        }
-
-        public bool IsLoaded(string assetName) => _loadedAssets.ContainsKey(assetName);
-        public bool IsUnloaded(string assetName) => _unloadedAssets.Contains(assetName);
-    }
-
-    // A static holder for a fake Effect instance that doesn't actually create a real Effect
-    // This avoids GraphicsDevice requirements completely for unit testing.
-    public static class FakeEffect
-    {
-        // Use RuntimeHelpers.GetUninitializedObject to create an Effect without calling its constructor.
-        // This is a special case for testing only, not for production code.
-        public static readonly Effect Instance = (Effect)RuntimeHelpers.GetUninitializedObject(typeof(Effect));
-    }
 }

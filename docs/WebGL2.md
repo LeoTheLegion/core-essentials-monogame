@@ -25,18 +25,20 @@ the desktop head.
 
 ## Building the MonoGame runtime packages from source
 
+CI does not build WebGL2 (the MonoGame clone, packs, and native builds were
+removed from CI). WebGL2 is verified locally with `MONOGAME_PATH`. The feed
+config lives in `CoreEssentials.Playground.Web/nuget.config`.
+
 The WebGL2 runtime is packaged from the MonoGame source tree. `MONOGAME_PATH`
 is the single variable for this: it points at the MonoGame clone root. Clone
 it there and build the native browser-wasm runtime, then pack the three
 packages into `$env:MONOGAME_PATH/Artifacts/nuget`; restore reads that feed
-via `nuget.config`'s `%MONOGAME_PATH%/Artifacts/nuget` source. Forward slashes
-are required in the `nuget.config` feed value so the same config works on
-Windows and Linux CI. CI does this
-automatically: it clones MonoGame at fork tag `v3.8.7-preview.1-ci.1` from
-https://github.com/LeoTheLegion/MonoGame.git into `../MonoGame` and packs the
-same three packages into `$MONOGAME_PATH/Artifacts/nuget` (see
-`.github/workflows/ci.yml`).
-The fork tag carries the YamlDotNet 18.1.2 fix for
+via `CoreEssentials.Playground.Web/nuget.config`'s
+`%MONOGAME_PATH%/Artifacts/nuget` source. Forward slashes are required in the
+feed value so the same config works on Windows and Linux. The local clone
+uses fork tag `v3.8.7-preview.1-ci.1` from
+https://github.com/LeoTheLegion/MonoGame.git, which carries the YamlDotNet
+18.1.2 fix for
 [GHSA-r5w3-c3gf-w53h](https://github.com/advisories/GHSA-r5w3-c3gf-w53h)
 (upstream PR [MonoGame/MonoGame#9676](https://github.com/MonoGame/MonoGame/pull/9676)).
 Submodules are required, so the clone uses `--recurse-submodules
@@ -82,9 +84,10 @@ dotnet pack $env:MONOGAME_PATH\MonoGame.Framework\MonoGame.Framework.Native.cspr
 dotnet pack $env:MONOGAME_PATH\Tools\MonoGame.Content.Builder.Task\MonoGame.Content.Builder.Task.csproj -c Release -p:DisableNativeBuild=true -o "$env:MONOGAME_PATH\Artifacts\nuget"
 ```
 
-The repo's `nuget.config` points at `%MONOGAME_PATH%/Artifacts/nuget`, so
-restore reads the packs from there. Once the official packages are published,
-delete the local feed entry and pin the `3.8.*-*` prerelease versions instead.
+`CoreEssentials.Playground.Web/nuget.config` points at
+`%MONOGAME_PATH%/Artifacts/nuget`, so restore reads the packs from there.
+Once the official packages are published, delete the local feed entry and pin
+the `3.8.*-*` prerelease versions instead.
 
 ## Project layout
 
