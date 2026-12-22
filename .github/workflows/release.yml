@@ -69,7 +69,7 @@ jobs:
       run: dotnet build CoreEssentials/CoreEssentials.csproj --no-restore -c Release
 
     - name: Pack
-      run: dotnet pack CoreEssentials/CoreEssentials.csproj --no-build -c Release /p:Version=${{ steps.get_version.outputs.VERSION }} /p:IncludeSymbols=true /p:SymbolPackageFormat=snupkg
+      run: dotnet pack CoreEssentials/CoreEssentials.csproj --no-build -c Release /p:Version=${{ steps.get_version.outputs.VERSION }}
 
     - name: Delete existing GitHub Packages version
       env:
@@ -84,14 +84,31 @@ jobs:
           echo "No existing GitHub Packages version $VERSION found."
         fi
 
-    - name: Push to GitHub Packages
+    - name: Push nupkg to GitHub Packages
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
+        set -euo pipefail
         dotnet nuget push "CoreEssentials/bin/Release/CoreEssentials-MonoGame.${{ steps.get_version.outputs.VERSION }}.nupkg" \
           --source https://nuget.pkg.github.com/LeoTheLegion/index.json \
-          --api-key ${{ secrets.GITHUB_TOKEN }}
-        dotnet nuget push "CoreEssentials/bin/Release/CoreEssentials-MonoGame.${{ steps.get_version.outputs.VERSION }}.snupkg" \
-          --source https://nuget.pkg.github.com/LeoTheLegion/index.json \
-          --api-key ${{ secrets.GITHUB_TOKEN }}
+          --api-key "$GH_TOKEN"
+
+    - name: Verify packages on GitHub Packages
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        set -euo pipefail
+        VERSION="${{ steps.get_version.outputs.VERSION }}"
+        for EXT in nupkg; do
+          FILE="coreessentials-monogame.${VERSION}.${EXT}"
+          if ! curl --fail --location -o /dev/null \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            "https://nuget.pkg.github.com/LeoTheLegion/download/coreessentials-monogame/${VERSION}/${FILE}"; then
+            echo "::error::${FILE} not found on GitHub Packages after push"
+            exit 1
+          fi
+          echo "Verified ${FILE} on GitHub Packages"
+        done
 
     - name: Create and push tag
       env:
@@ -246,9 +263,6 @@ jobs:
         curl --fail --location --header "Authorization: Bearer $GH_TOKEN" \
           --output "packages/CoreEssentials-MonoGame.${VERSION}.nupkg" \
           "https://nuget.pkg.github.com/LeoTheLegion/download/coreessentials-monogame/${VERSION}/coreessentials-monogame.${VERSION}.nupkg"
-        curl --fail --location --header "Authorization: Bearer $GH_TOKEN" \
-          --output "packages/CoreEssentials-MonoGame.${VERSION}.snupkg" \
-          "https://nuget.pkg.github.com/LeoTheLegion/download/coreessentials-monogame/${VERSION}/coreessentials-monogame.${VERSION}.snupkg"
 
     - name: NuGet login (OIDC)
       uses: NuGet/login@v1
@@ -268,7 +282,6 @@ jobs:
         tag_name: ${{ needs.auto-tag.outputs.TAG }}
         files: |
           packages/*.nupkg
-          packages/*.snupkg
         body_path: changelog/changelog_v${{ needs.auto-tag.outputs.VERSION }}.md
         generate_release_notes: false
         name: Release ${{ needs.auto-tag.outputs.VERSION }}
