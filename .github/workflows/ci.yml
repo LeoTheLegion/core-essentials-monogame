@@ -96,7 +96,7 @@ jobs:
       id: monogame
       uses: actions/cache@v4
       with:
-        path: ${{ github.workspace }}/../MonoGame/Artifacts/nuget
+        path: ${{ github.workspace }}/../MonoGame/Artifacts
         key: monogame-v3.8.7-preview.1-ci.2-${{ runner.os }}
 
     - name: Clone MonoGame
@@ -160,12 +160,38 @@ jobs:
       id: monogame
       uses: actions/cache@v4
       with:
-        path: ${{ github.workspace }}/../MonoGame/Artifacts/nuget
+        path: ${{ github.workspace }}/../MonoGame/Artifacts
         key: monogame-v3.8.7-preview.1-ci.2-${{ runner.os }}
 
     - name: Clone MonoGame
       if: steps.monogame.outputs.cache-hit != 'true'
       run: git clone --depth 1 --branch v3.8.7-preview.1-ci.1 --recurse-submodules --shallow-submodules https://github.com/LeoTheLegion/MonoGame.git ../MonoGame
+
+    - name: Setup premake
+      if: steps.monogame.outputs.cache-hit != 'true'
+      uses: abel0b/setup-premake@v2.4
+      with:
+        version: 5.0.0-beta2
+
+    - name: Setup MSBuild
+      if: steps.monogame.outputs.cache-hit != 'true'
+      uses: microsoft/setup-msbuild@v2
+
+    - name: Build native mgpipeline
+      if: steps.monogame.outputs.cache-hit != 'true'
+      shell: pwsh
+      run: |
+        $pipelineDir = Join-Path $env:MONOGAME_PATH 'native\pipeline'
+        Push-Location $pipelineDir
+        premake5 vs2022
+        msbuild pipeline.sln /p:Configuration=Release /p:Platform=x64
+        Pop-Location
+        $src = Join-Path $env:MONOGAME_PATH 'Artifacts\native\mgpipeline\windows\x64\Release\mgpipeline.dll'
+        if (-not (Test-Path $src)) { throw "mgpipeline.dll not found at $src" }
+        $destDir = Join-Path $env:MONOGAME_PATH 'Artifacts\MonoGame.Content.Builder\Release\runtimes\win-x64\native'
+        New-Item -ItemType Directory -Force -Path $destDir | Out-Null
+        Copy-Item $src -Destination $destDir -Force
+        Copy-Item $src -Destination (Join-Path $env:MONOGAME_PATH 'Artifacts\MonoGame.Content.Builder\Release') -Force
 
     - name: Pack MonoGame packages
       if: steps.monogame.outputs.cache-hit != 'true'
