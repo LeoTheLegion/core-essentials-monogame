@@ -4,7 +4,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>CoreEssentials</RootNamespace>
     <PackageId>CoreEssentials-MonoGame</PackageId>
-    <Version>0.23.0</Version>
+    <Version>0.23.1</Version>
     <Authors>Michael Mena</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Company>LeoTheLegion</Company>
