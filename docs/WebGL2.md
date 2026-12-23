@@ -138,6 +138,9 @@ and `File.ReadAllText` under `AppContext.BaseDirectory` work as on desktop.
 - Input via `Input.Mouse`/`Input.Keyboard` (SDL2/Emscripten).
 - Audio assets build for WebGL2 (WAV→PCM, OGG→MP3 for Safari compatibility);
   the audio scenes (CharacterScene) are staged but not yet exercised headlessly.
+- **Audio autoplay:** browsers block playback until the first user gesture. Set
+  `AudioManager.Instance.ResumeOnFirstGesture = true` so music started at scene
+  load resumes on the first click (see [AudioSystem.md](./AudioSystem.md)).
 
 ## Known limitations
 

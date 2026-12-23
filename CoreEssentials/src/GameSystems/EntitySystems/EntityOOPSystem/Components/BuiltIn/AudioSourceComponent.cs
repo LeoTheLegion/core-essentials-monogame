@@ -52,6 +52,15 @@ public class AudioSourceComponent : EntityComponent
     public bool PlayOnAttach { get; set; } = true;
 
     /// <summary>
+    /// When true (default), resumes this source on the manager's first user gesture
+    /// (<see cref="AudioManager.FirstGestureDetected"/>). Browsers block audio until a
+    /// gesture, so music started at scene load stays silent on WebGL2 until then.
+    /// Requires <see cref="AudioManager.ResumeOnFirstGesture"/> or a manual
+    /// <see cref="AudioManager.NotifyFirstGesture"/> call.
+    /// </summary>
+    public bool ResumeOnFirstGesture { get; set; } = true;
+
+    /// <summary>
     /// Enables opt-in 2D spatialization: each frame the source's pan and attenuation are derived from
     /// its offset relative to the active <see cref="AudioListenerComponent"/>. Off by default — MonoGame
     /// has no native spatial audio, so this is our own math (see <see cref="SpatialAudioMath"/>).
@@ -92,13 +101,23 @@ public class AudioSourceComponent : EntityComponent
 
         if (PlayOnAttach && !string.IsNullOrWhiteSpace(SoundAsset))
             Play();
+
+        if (ResumeOnFirstGesture)
+            AudioManager.Instance.FirstGestureDetected += OnFirstGesture;
     }
 
     /// <inheritdoc />
     public override void OnDetach()
     {
+        AudioManager.Instance.FirstGestureDetected -= OnFirstGesture;
         StopAllInstances();
         base.OnDetach();
+    }
+
+    private void OnFirstGesture()
+    {
+        if (IsPlaying)
+            Resume();
     }
 
     /// <inheritdoc />

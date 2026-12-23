@@ -40,6 +40,7 @@ entity.
 | `Loop` | `bool` | `false` | Whether the main source loops. Applied to the resolved clip before playback. |
 | `Channel` | `AudioChannel` | `Master` | Channel this source plays on (which per-channel volume applies). |
 | `PlayOnAttach` | `bool` | `true` | Start playing automatically on attach. Set `false` for one-shot-only sources (e.g. sound buttons). |
+| `ResumeOnFirstGesture` | `bool` | `true` | Resume this source on the manager's first user gesture (`AudioManager.FirstGestureDetected`). Browsers block audio until a gesture, so WebGL2 music started at scene load resumes on the first click. Requires `AudioManager.ResumeOnFirstGesture` or a manual `NotifyFirstGesture()` call. |
 | `SpatialEnabled` | `bool` | `false` | Opt-in 2D spatialization (pan + attenuation against the active listener). Off by default. |
 | `MinDistance` | `float` | `50f` | Distance within which a spatial source is heard at full volume. |
 | `MaxDistance` | `float` | `500f` | Distance beyond which a spatial source is silent (also the pan normalization range). |

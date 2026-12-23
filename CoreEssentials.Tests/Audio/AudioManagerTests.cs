@@ -292,6 +292,52 @@ namespace CoreEssentials.Tests.Audio
             mockManager.ResumeSound("does-not-exist");
         }
 
+        [Fact]
+        public void NotifyFirstGesture_ResumesPausedInstance_Once()
+        {
+            var mockManager = new MockAudioManager();
+            var mockSoundEffect = new MockSoundEffect();
+            var mockSoundEffectInstance = new MockSoundEffectInstance();
+            mockSoundEffect.LastCreatedInstance = mockSoundEffectInstance;
+
+            var audioClip = new MockAudioClip("test.xml") { SoundEffect = mockSoundEffect };
+            var id = mockManager.PlaySound(audioClip);
+
+            var instances = GetInstances(mockManager);
+            var field = typeof(AudioClipInstance).GetField("soundEffectInstance",
+                BindingFlags.NonPublic | BindingFlags.Instance);
+            field!.SetValue(instances[id], mockSoundEffectInstance);
+            mockSoundEffectInstance.SetState(SoundState.Paused);
+            int events = 0;
+            mockManager.FirstGestureDetected += () => events++;
+
+            mockManager.NotifyFirstGesture();
+            mockManager.NotifyFirstGesture();
+
+            Assert.Equal(1, mockSoundEffectInstance.PlayCallCount);
+            Assert.Equal(1, events);
+        }
+
+        [Fact]
+        public void ResetFirstGestureDetection_ReArms()
+        {
+            var mockManager = new MockAudioManager();
+            int events = 0;
+            mockManager.FirstGestureDetected += () => events++;
+
+            mockManager.NotifyFirstGesture();
+            mockManager.ResetFirstGestureDetection();
+            mockManager.NotifyFirstGesture();
+
+            Assert.Equal(2, events);
+        }
+
+        [Fact]
+        public void ResumeOnFirstGesture_DefaultsFalse()
+        {
+            Assert.False(new MockAudioManager().ResumeOnFirstGesture);
+        }
+
         #region Helper Methods
 
         private static Dictionary<string, AudioClipInstance> GetInstances(MockAudioManager manager)

@@ -74,6 +74,31 @@ public class SafeXmlTests
         Assert.Equal("hello", ((SimpleDto)result).Name);
     }
 
+    [Fact]
+    public void DeserializeWithNamespaces_FirstNamespace_Matches()
+    {
+        var result = SafeXml.DeserializeWithNamespaces(typeof(SimpleDto),
+            "<SimpleDto xmlns=\"urn:test\"><Name>https</Name></SimpleDto>", "urn:test", "urn:legacy");
+
+        Assert.Equal("https", ((SimpleDto)result!).Name);
+    }
+
+    [Fact]
+    public void DeserializeWithNamespaces_LegacyNamespace_FallsBack()
+    {
+        var result = SafeXml.DeserializeWithNamespaces(typeof(SimpleDto),
+            "<SimpleDto xmlns=\"urn:legacy\"><Name>http</Name></SimpleDto>", "urn:test", "urn:legacy");
+
+        Assert.Equal("http", ((SimpleDto)result!).Name);
+    }
+
+    [Fact]
+    public void DeserializeWithNamespaces_NoNamespaceMatches_Throws()
+    {
+        Assert.Throws<InvalidOperationException>(() => SafeXml.DeserializeWithNamespaces(typeof(SimpleDto),
+            "<SimpleDto xmlns=\"urn:other\"><Name>x</Name></SimpleDto>", "urn:test", "urn:legacy"));
+    }
+
     [XmlRoot("SimpleDto", Namespace = "urn:test")]
     public sealed class SimpleDto
     {

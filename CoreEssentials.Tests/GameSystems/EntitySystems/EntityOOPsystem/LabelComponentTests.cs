@@ -47,6 +47,28 @@ public class LabelComponentTests
         Assert.Equal("Hello", component.Text);
     }
 
+    [Fact]
+    public void Scale_Setter_ForwardsToOwner()
+    {
+        var entity = new TestEntity();
+        var component = entity.AddComponent(new RecordingLabel { FontAsset = "Fonts/base" });
+
+        component.Scale = new Vector2(2, 3);
+
+        Assert.Equal(new Vector2(2, 3), entity.Scale);
+        Assert.Equal(new Vector2(2, 3), component.Scale);
+    }
+
+    [Fact]
+    public void Scale_Setter_Unattached_DoesNotThrow()
+    {
+        var component = new LabelComponent();
+
+        component.Scale = new Vector2(2, 3);
+
+        Assert.Equal(Vector2.One, component.Scale);
+    }
+
     // ===== Font resolution =====
 
     [Fact]

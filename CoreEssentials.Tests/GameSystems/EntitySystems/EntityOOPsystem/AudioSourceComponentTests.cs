@@ -231,6 +231,35 @@ namespace CoreEssentials.Tests.GameSystems.EntitySystems.EntityOOPsystem
         }
 
         [Fact]
+        public void FirstGesture_ResumesPlayingSource()
+        {
+            var source = PlayingSource();
+            source.Calls.Clear();
+            AudioManager.Instance.ResetFirstGestureDetection();
+
+            AudioManager.Instance.NotifyFirstGesture();
+
+            Assert.Contains("Resume:main-1", source.Calls);
+            source.OnDetach();
+        }
+
+        [Fact]
+        public void FirstGesture_OptedOut_DoesNotResume()
+        {
+            var source = PlayingSource();
+            source.ResumeOnFirstGesture = false;
+            source.OnDetach();
+            source.OnAttach();
+            source.Calls.Clear();
+
+            AudioManager.Instance.ResetFirstGestureDetection();
+            AudioManager.Instance.NotifyFirstGesture();
+
+            Assert.DoesNotContain("Resume:main-1", source.Calls);
+            source.OnDetach();
+        }
+
+        [Fact]
         public void OnApplicationPause_PausesThenResumesOnlyWhatItPaused()
         {
             var source = PlayingSource();

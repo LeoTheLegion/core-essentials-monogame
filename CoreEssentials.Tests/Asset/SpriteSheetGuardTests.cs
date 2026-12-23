@@ -111,6 +111,23 @@ namespace CoreEssentials.Tests.Asset
         }
 
         [Fact]
+        public void Load_LegacyHttpNamespace_Deserializes()
+        {
+            // Legacy http:// namespace must parse; the missing SourceType guard proves deserialization ran.
+            WriteContentAsset("GuardLegacy.xml",
+                            @"<SpriteSheetData xmlns=""http://schemas.coreessentials.monogame/2025/spritesheet"">
+                    <Grid><Rows>1</Rows><Columns>2</Columns></Grid>
+                    <Origin><X>0</X><Y>0</Y></Origin>
+                </SpriteSheetData>");
+            AssetManager.Init(new MockContentManager());
+
+            var asset = new SpriteSheet("GuardLegacy.xml");
+
+            var ex = Assert.Throws<InvalidOperationException>(() => asset.Load(new MockContentManager()));
+            Assert.Contains("source type cannot be null", ex.Message);
+        }
+
+        [Fact]
         public void FrameOrigin_BeforeLoad_Throws()
         {
             var asset = new SpriteSheet("sheet.xml");

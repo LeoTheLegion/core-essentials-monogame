@@ -18,6 +18,7 @@ public class SpriteSheet : Asset
     private const string GridNotLoadedMessage = "Sprite sheet grid metadata is not loaded.";
     private const string FramesNotInitializedMessage = "Sprite sheet frames are not initialized.";
     private const string XmlNamespace = "https://schemas.coreessentials.monogame/2025/spritesheet";
+    private const string LegacyXmlNamespace = "http://schemas.coreessentials.monogame/2025/spritesheet";
 
     private Texture2DAsset? _texture;
     private SpriteSheetMetadata? _metaData;
@@ -101,11 +102,11 @@ public class SpriteSheet : Asset
 
         try
         {
-            XmlSerializer serializer = new XmlSerializer(typeof(SpriteSheetDataXml), XmlNamespace);
             if (xml.XMLContent == null)
                 throw new InvalidOperationException("XML content is missing.");
 
-            var xmlData = (SpriteSheetDataXml?)SafeXml.Deserialize(serializer, xml.XMLContent);
+            var xmlData = (SpriteSheetDataXml?)SafeXml.DeserializeWithNamespaces(typeof(SpriteSheetDataXml), xml.XMLContent,
+                XmlNamespace, LegacyXmlNamespace);
 
             if (xmlData == null)
             {
