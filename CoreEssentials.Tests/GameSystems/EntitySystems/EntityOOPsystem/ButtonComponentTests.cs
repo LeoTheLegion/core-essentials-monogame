@@ -51,6 +51,107 @@ public class ButtonComponentTests
         Assert.Equal("Fonts/base", component.FontAsset);
         Assert.Equal(TextHorizontalAlignment.Center, component.TextHorizontalAlignment);
         Assert.Equal(TextVerticalAlignment.Center, component.TextVerticalAlignment);
+        Assert.Equal(Color.White, component.TextColor);
+        Assert.Equal(1.0f, component.Opacity);
+        Assert.Equal(8f, component.PaddingX);
+        Assert.Equal(4f, component.PaddingY);
+        Assert.Equal(new Vector2(8, 4), component.Padding);
+    }
+
+    [Fact]
+    public void Scale_Setter_ForwardsToOwner()
+    {
+        var entity = new TestEntity();
+        var component = entity.AddComponent(new RecordingButton { FontAsset = "Fonts/base" });
+
+        component.Scale = new Vector2(2, 3);
+
+        Assert.Equal(new Vector2(2, 3), entity.Scale);
+        Assert.Equal(new Vector2(2, 3), component.Scale);
+    }
+
+    [Fact]
+    public void Scale_Setter_Unattached_DoesNotThrow()
+    {
+        var component = new ButtonComponent();
+
+        component.Scale = new Vector2(2, 3);
+
+        Assert.Equal(Vector2.One, component.Scale);
+    }
+
+    [Fact]
+    public void Draw_AppliesTextColorAndOpacity()
+    {
+        var entity = new TestEntity { Position = new Vector2(10, 20) };
+        var font = new FakeFont();
+        var component = entity.AddComponent(new RecordingButton
+        {
+            Font = font,
+            FontAsset = "Fonts/base",
+            TextColor = Color.Red,
+            Opacity = 0.5f,
+        });
+        component.Text = "OK";
+
+        component.Draw(new RecordingDrawTarget());
+
+        Assert.Equal(Color.Red * 0.5f, Assert.Single(font.Draws).Color);
+    }
+
+    [Fact]
+    public void PaddingXAndY_ChangeBackgroundSize()
+    {
+        var entity = new TestEntity();
+        var component = entity.AddComponent(new RecordingButton { FontAsset = "Fonts/base" });
+        component.Text = "OK"; // measured (20, 20)
+
+        component.PaddingX = 10f;
+        component.PaddingY = 6f;
+
+        Assert.Equal(new Vector2(40, 32), component.BackgroundSize);
+    }
+
+    [Fact]
+    public void Padding_Vector_SyncsAxes()
+    {
+        var component = new ButtonComponent();
+
+        component.Padding = new Vector2(12, 5);
+
+        Assert.Equal(12f, component.PaddingX);
+        Assert.Equal(5f, component.PaddingY);
+        Assert.Equal(new Vector2(12, 5), component.Padding);
+    }
+
+    [Fact]
+    public void WidthHeight_Explicit_OverridePlateSize()
+    {
+        var entity = new TestEntity { Scale = new Vector2(2, 1) };
+        var component = entity.AddComponent(new RecordingButton { FontAsset = "Fonts/base" });
+        component.Text = "OK";
+
+        component.Width = 100f;
+        component.Height = 50f;
+
+        Assert.Equal(new Vector2(100, 50), component.BackgroundSize);
+        Assert.Equal(200f, component.Width);
+        Assert.Equal(50f, component.Height);
+    }
+
+    [Fact]
+    public void WidthHeight_Zero_RestoresAutomaticSize()
+    {
+        var entity = new TestEntity();
+        var component = entity.AddComponent(new RecordingButton { FontAsset = "Fonts/base" });
+        component.Text = "OK"; // auto plate (36, 28)
+
+        component.Width = 100f;
+        component.Height = 50f;
+        component.Width = 0f;
+        component.Height = 0f;
+
+        Assert.Equal(new Vector2(36, 28), component.BackgroundSize);
     }
 
     [Fact]

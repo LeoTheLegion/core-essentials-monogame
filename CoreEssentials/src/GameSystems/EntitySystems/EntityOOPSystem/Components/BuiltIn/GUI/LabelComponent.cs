@@ -30,10 +30,19 @@ public class LabelComponent : EntityComponent, IDrawableComponent
     public string Text { get; set; } = "";
 
     /// <summary>
-    /// Gets the label's scale — the owning entity's scale. Scale lives on the entity's
-    /// transform now (not on the component); this is a read-only view of it.
+    /// Gets or sets the label's scale — the owning entity's scale. Scale lives on the entity's
+    /// transform; setting this forwards to <see cref="Entity.Scale"/> when attached (no-op
+    /// when unattached), so XML <c>Scale</c> properties apply instead of being dropped.
     /// </summary>
-    public Vector2 Scale => Owner?.Scale ?? Vector2.One;
+    public Vector2 Scale
+    {
+        get => Owner?.Scale ?? Vector2.One;
+        set
+        {
+            if (Owner != null)
+                Owner.Scale = value;
+        }
+    }
 
     /// <summary>
     /// Gets the rendered width of the label in pixels: measured text size times the

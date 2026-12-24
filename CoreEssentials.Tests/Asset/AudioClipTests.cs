@@ -102,6 +102,23 @@ namespace CoreEssentials.Tests
         }
 
         [Fact]
+        public void LoadFromXml_LegacyHttpNamespace_Parses()
+        {
+            WriteContentAsset("ClipLegacy.xml",
+                @"<SoundData xmlns=""http://schemas.coreessentials.monogame/2025/audio""><Source>hit.wav</Source><Volume>0.25</Volume><Loop>yes</Loop></SoundData>");
+            var content = new MockContentManager();
+            content.AddAsset<Microsoft.Xna.Framework.Audio.SoundEffect>("hit.wav", FakeSoundEffectAsset.Instance);
+            AssetManager.Init(content);
+
+            var asset = new AudioClip("ClipLegacy.xml");
+            asset.Load(new MockContentManager());
+
+            Assert.Equal(0.25f, asset.Volume);
+            Assert.True(asset.Loop);
+            Assert.NotNull(asset.SoundEffect);
+        }
+
+        [Fact]
         public void Unload_BeforeLoad_DoesNotCallContentManager()
         {
             var asset = new AudioClip("audio.xml");

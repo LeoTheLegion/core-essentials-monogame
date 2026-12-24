@@ -55,11 +55,12 @@ public class AudioClip : Asset
 
         try
         {
-            XmlSerializer serializer = new XmlSerializer(typeof(SoundDataXml), "https://schemas.coreessentials.monogame/2025/audio");
             if (xml.XMLContent == null)
                 throw new InvalidOperationException("XML content is missing.");
 
-            var xmlObj = SafeXml.Deserialize(serializer, xml.XMLContent);
+            var xmlObj = SafeXml.DeserializeWithNamespaces(typeof(SoundDataXml), xml.XMLContent,
+                "https://schemas.coreessentials.monogame/2025/audio",
+                "http://schemas.coreessentials.monogame/2025/audio");
             if (!(xmlObj is SoundDataXml xmlData))
                 throw new InvalidOperationException("Failed to deserialize XML sound data.");
 

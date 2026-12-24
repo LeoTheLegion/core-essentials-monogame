@@ -27,6 +27,8 @@ public class ButtonComponent : EntityComponent, IDrawableComponent
     private IGuiFont? _font;
     private Texture2D? _backgroundSprite;
     private bool _pressedInside;
+    private float? _explicitWidth;
+    private float? _explicitHeight;
 
     /// <summary>Occurs when the button is clicked by the user.</summary>
     public event Action? Clicked;
@@ -35,22 +37,66 @@ public class ButtonComponent : EntityComponent, IDrawableComponent
     public string Text { get; set; } = "";
 
     /// <summary>
-    /// Gets the button's scale — the owning entity's scale. Scale lives on the entity's
-    /// transform now (not on the component); this is a read-only view of it.
+    /// Gets or sets the button's scale — the owning entity's scale. Scale lives on the entity's
+    /// transform; setting this forwards to <see cref="Entity.Scale"/> when attached (no-op
+    /// when unattached), so XML <c>Scale</c> properties apply instead of being dropped.
     /// </summary>
-    public Vector2 Scale => Owner?.Scale ?? Vector2.One;
+    public Vector2 Scale
+    {
+        get => Owner?.Scale ?? Vector2.One;
+        set
+        {
+            if (Owner != null)
+                Owner.Scale = value;
+        }
+    }
 
     /// <summary>
-    /// Gets the rendered width of the button in pixels: measured text size times the
-    /// entity's X scale. Returns 0 when no font is loaded.
+    /// Gets or sets the rendered width of the button in pixels. When set to a positive
+    /// value, the background plate uses that unscaled width instead of the measured text
+    /// size plus padding. Setting it to 0 or less restores the automatic text-plus-padding
+    /// size. The getter returns the plate width times the entity's X scale.
     /// </summary>
-    public float Width => MeasuredSize.X * Scale.X;
+    public float Width
+    {
+        get => BackgroundSize.X * Scale.X;
+        set => _explicitWidth = value > 0f ? value : null;
+    }
 
     /// <summary>
-    /// Gets the rendered height of the button in pixels: measured text size times the
-    /// entity's Y scale. Returns 0 when no font is loaded.
+    /// Gets or sets the rendered height of the button in pixels. When set to a positive
+    /// value, the background plate uses that unscaled height instead of the measured text
+    /// size plus padding. Setting it to 0 or less restores the automatic text-plus-padding
+    /// size. The getter returns the plate height times the entity's Y scale.
     /// </summary>
-    public float Height => MeasuredSize.Y * Scale.Y;
+    public float Height
+    {
+        get => BackgroundSize.Y * Scale.Y;
+        set => _explicitHeight = value > 0f ? value : null;
+    }
+
+    /// <summary>Gets or sets the horizontal padding added around the text in the background plate (unscaled pixels). Defaults to 8.</summary>
+    public float PaddingX { get; set; } = BackgroundPaddingX;
+
+    /// <summary>Gets or sets the vertical padding added around the text in the background plate (unscaled pixels). Defaults to 4.</summary>
+    public float PaddingY { get; set; } = BackgroundPaddingY;
+
+    /// <summary>Gets or sets the background-plate padding as a vector: X is <see cref="PaddingX"/>, Y is <see cref="PaddingY"/>.</summary>
+    public Vector2 Padding
+    {
+        get => new Vector2(PaddingX, PaddingY);
+        set
+        {
+            PaddingX = value.X;
+            PaddingY = value.Y;
+        }
+    }
+
+    /// <summary>Gets or sets the text color. Live pass-through: safe to set before or after attach. Defaults to white.</summary>
+    public Color TextColor { get; set; } = Color.White;
+
+    /// <summary>Gets or sets the text opacity (0 = fully transparent, 1 = opaque). Safe to set before or after attach. Defaults to 1.</summary>
+    public float Opacity { get; set; } = 1.0f;
 
     /// <summary>Gets or sets whether the button is drawn. Safe to set before or after attach.</summary>
     public bool Visible { get; set; } = true;
@@ -230,7 +276,7 @@ public class ButtonComponent : EntityComponent, IDrawableComponent
             target.DrawRectangle(position, size, BackgroundTint.Value);
 
         if (_font != null && !string.IsNullOrEmpty(Text))
-            _font.Draw(target, Text, ResolveTextPosition(position, size), Color.White, Owner.Rotation, Owner.Scale, UiScale);
+            _font.Draw(target, Text, ResolveTextPosition(position, size), TextColor * Opacity, Owner.Rotation, Owner.Scale, UiScale);
     }
 
     // Offsets text within the (scaled) background box; unchanged when the box is not larger than the text.
@@ -250,10 +296,11 @@ public class ButtonComponent : EntityComponent, IDrawableComponent
     internal float UiScale { get; set; } = 1f;
 
     /// <summary>
-    /// Size (unscaled) of the button's background plate: the measured text size plus a
-    /// small horizontal/vertical padding, floored at a minimum so an unloaded font (or a
-    /// short label) still yields a visible, clickable background. The text itself draws
-    /// at the unpadded position, so the plate reads as padding around the text.
+    /// Size (unscaled) of the button's background plate: an explicit <see cref="Width"/> /
+    /// <see cref="Height"/> when set, otherwise the measured text size plus
+    /// <see cref="PaddingX"/> / <see cref="PaddingY"/>, floored at a minimum so an unloaded
+    /// font (or a short label) still yields a visible, clickable background. The text itself
+    /// draws at the unpadded position, so the plate reads as padding around the text.
     /// </summary>
     public Vector2 BackgroundSize
     {
@@ -261,8 +308,8 @@ public class ButtonComponent : EntityComponent, IDrawableComponent
         {
             var text = MeasuredSize;
             return new Vector2(
-                Math.Max(text.X + 2 * BackgroundPaddingX, MinimumBackgroundWidth),
-                Math.Max(text.Y + 2 * BackgroundPaddingY, MinimumBackgroundHeight));
+                _explicitWidth ?? Math.Max(text.X + 2 * PaddingX, MinimumBackgroundWidth),
+                _explicitHeight ?? Math.Max(text.Y + 2 * PaddingY, MinimumBackgroundHeight));
         }
     }
 
@@ -305,8 +352,10 @@ public class ButtonComponent : EntityComponent, IDrawableComponent
             : Owner.Position - canvasComponent.Owner.Position;
 
         // Alignment shifts the button from that reference point within the canvas.
+        // Use the plate size (explicit Width/Height or text + padding), not the raw
+        // measured text size, so fixed-size buttons align by their visible bounds.
         var (canvasWidth, canvasHeight) = canvasComponent.GetCanvasSize();
-        var renderedSize = new Vector2(measuredSize.X * Owner.Scale.X, measuredSize.Y * Owner.Scale.Y);
+        var renderedSize = BackgroundSize * Owner.Scale;
         float x = HorizontalAlignment switch
         {
             HorizontalAlignment.Left => 0f,

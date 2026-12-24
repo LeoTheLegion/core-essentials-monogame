@@ -221,7 +221,7 @@ All properties can be set **before** attaching (applied on attach) **or after** 
 |---|---|---|---|
 | `Text` | `string` | `""` | Display text. |
 | `TextColor` | `Color` | `White` | Color of the label's text. |
-| `Scale` | `Vector2` | `(1, 1)` | Scale of the label widget. |
+| `Scale` | `Vector2` | `(1, 1)` | Scale of the label widget. Lives on the owning entity's transform: setting it forwards to `Entity.Scale` (no-op when unattached). XML `<Property Name="Scale" Value="2, 2" />` applies. |
 | `Visible` | `bool` | `true` | Whether the label is visible. |
 | `Opacity` | `float` | `1.0f` | Opacity (0 = fully transparent, 1 = opaque). |
 | `HorizontalAlignment` | `HorizontalAlignment` | `Left` | How the label is positioned **inside its canvas**: `Left` (default) puts its left edge on the canvas's left edge, `Center` centers it in the canvas, `Right` puts its right edge on the canvas's right edge. The entity's position relative to the canvas entity acts as a margin from that reference point. Applied per frame during position sync; scale-aware. |
@@ -277,7 +277,12 @@ public ButtonComponent(string text)
 | Property | Type | Default | Description |
 |---|---|---|---|
 | `Text` | `string` | `""` | Display text on the button. |
-| `Scale` | `Vector2` | `(1, 1)` | Scale of the button widget. |
+| `Scale` | `Vector2` | `(1, 1)` | Scale of the button widget. Lives on the owning entity's transform: setting it forwards to `Entity.Scale` (no-op when unattached). XML `<Property Name="Scale" Value="2, 2" />` applies. |
+| `Width` | `float` | auto | Rendered plate width (unscaled). Set a positive value for a fixed-size plate; set `0` or less to restore text-plus-padding sizing. Getter returns plate width × entity X scale. |
+| `Height` | `float` | auto | Rendered plate height (unscaled). Same rules as `Width`. |
+| `PaddingX` / `PaddingY` | `float` | `8` / `4` | Horizontal / vertical padding around the text in the background plate (unscaled pixels). Also settable together via `Padding` (`Vector2`). |
+| `TextColor` | `Color` | `White` | Color of the button's text. |
+| `Opacity` | `float` | `1.0f` | Text opacity (0 = fully transparent, 1 = opaque). Drawn as `TextColor * Opacity`. |
 | `Visible` | `bool` | `true` | Whether the button is visible. |
 | `Enabled` | `bool` | `true` | Whether the button receives input. |
 | `HorizontalAlignment` | `HorizontalAlignment` | `Left` | How the button is positioned inside its canvas (container semantics, see `LabelComponent`). |
@@ -316,6 +321,34 @@ Text is centered inside the button's box by default; set `TextHorizontalAlignmen
 comp.TextHorizontalAlignment = TextHorizontalAlignment.Left;
 comp.TextVerticalAlignment = TextVerticalAlignment.Top;
 ```
+
+Fixed-size plate, custom padding, tinted/faded text:
+
+```csharp
+comp.Width = 160f;          // fixed plate width (unscaled); 0 restores auto sizing
+comp.Height = 48f;
+comp.Padding = new Vector2(12, 6);
+comp.TextColor = Color.Gold;
+comp.Opacity = 0.8f;
+```
+
+The same properties work from XML:
+
+```xml
+<Component Type="ButtonComponent">
+  <Properties>
+    <Property Name="Text" Value="Menu" />
+    <Property Name="Width" Value="160" />
+    <Property Name="Height" Value="48" />
+    <Property Name="PaddingX" Value="12" />
+    <Property Name="PaddingY" Value="6" />
+    <Property Name="Scale" Value="2, 2" />
+  </Properties>
+</Component>
+```
+
+> **Note:** unknown or non-writable component properties in XML are logged as warnings
+> (`[Prefab] ... skipped`) instead of being silently dropped.
 
 ## Fonts (Label and Button)
 

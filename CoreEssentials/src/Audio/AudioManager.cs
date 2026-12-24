@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using CoreEssentials.Assets;
+using CoreEssentials.Inputs;
 using Microsoft.Xna.Framework;
 
 namespace CoreEssentials.Audio;
@@ -16,6 +17,19 @@ public class AudioManager
     private Dictionary<string, AudioClipInstance> _audioClipInstances = new Dictionary<string, AudioClipInstance>();
     private float _masterVolume;
     private readonly Dictionary<AudioChannel, float> _channelVolumes = new Dictionary<AudioChannel, float>();
+    private bool _firstGestureHandled;
+
+    /// <summary>
+    /// When true, <see cref="Update"/> resumes all paused instances on the first user
+    /// gesture (mouse press). Browsers block audio until a gesture (autoplay policy),
+    /// so enable this on WebGL2 so music started at scene load begins after the first
+    /// click. Off by default; desktop behavior is unchanged. Use
+    /// <see cref="NotifyFirstGesture"/> to wire a custom gesture source instead.
+    /// </summary>
+    public bool ResumeOnFirstGesture { get; set; }
+
+    /// <summary>Raised once, on the first user gesture, after <see cref="ResumeAll"/>.</summary>
+    public event Action? FirstGestureDetected;
 
     /// <summary>
     /// Gets the singleton instance of the <see cref="AudioManager"/>.
@@ -42,6 +56,9 @@ public class AudioManager
     /// <param name="gameTime">The current game timing information.</param>
     public void Update(GameTime gameTime)
     {
+        if (ResumeOnFirstGesture && !_firstGestureHandled && IsFirstGesture())
+            NotifyFirstGesture();
+
         // Update audio system if needed
         // Loop through audio clip instances and remove any that are done playing
         foreach (var key in new List<string>(_audioClipInstances.Keys))
@@ -150,6 +167,38 @@ public class AudioManager
         foreach (var instance in _audioClipInstances.Values)
         {
             instance.Play(GetExternalScale(instance.Channel));
+        }
+    }
+
+    /// <summary>
+    /// Handles the first user gesture: resumes all paused instances and raises
+    /// <see cref="FirstGestureDetected"/>. Idempotent — only the first call acts;
+    /// call <see cref="ResetFirstGestureDetection"/> to re-arm (e.g. on scene reload).
+    /// Call this from a click/key handler when not using <see cref="ResumeOnFirstGesture"/>.
+    /// </summary>
+    public void NotifyFirstGesture()
+    {
+        if (_firstGestureHandled)
+            return;
+        _firstGestureHandled = true;
+        ResumeAll();
+        FirstGestureDetected?.Invoke();
+    }
+
+    /// <summary>Re-arms first-gesture detection so the next gesture resumes again.</summary>
+    public void ResetFirstGestureDetection() => _firstGestureHandled = false;
+
+    private static bool IsFirstGesture()
+    {
+        try
+        {
+            return Input.Mouse.IsButtonPressedOnce(MouseButton.Left)
+                || Input.Mouse.IsButtonPressedOnce(MouseButton.Right)
+                || Input.Mouse.IsButtonPressedOnce(MouseButton.Middle);
+        }
+        catch
+        {
+            return false;
         }
     }
 

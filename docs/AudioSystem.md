@@ -61,6 +61,25 @@ AudioManager.Instance.SetInstancePitch(id, 2.0f);   // one octave up
 AudioManager.Instance.SetInstancePan(id, 0.75f);    // mostly right
 ```
 
+### Web autoplay: resume on first gesture
+
+Browsers block audio playback until the first user gesture. Music started at scene load
+therefore stays silent on WebGL2 until the user interacts. Enable the first-gesture hook
+so the first click resumes everything:
+
+```csharp
+// In game startup (before or after starting music):
+AudioManager.Instance.ResumeOnFirstGesture = true;
+```
+
+`AudioManager.Update` then calls `NotifyFirstGesture()` on the first mouse press, which
+resumes all paused instances and raises `FirstGestureDetected`. It fires only once;
+call `ResetFirstGestureDetection()` to re-arm (e.g. on scene reload). To wire a custom
+gesture source instead, call `NotifyFirstGesture()` from your own click/key handler.
+
+`AudioSourceComponent` subscribes to `FirstGestureDetected` by default
+(`ResumeOnFirstGesture = true`); set it to `false` to opt a source out.
+
 ### Audio Channels
 
 Every instance plays on an `AudioChannel` (`Master`, `Music` or `Sfx`). Each channel has its own
