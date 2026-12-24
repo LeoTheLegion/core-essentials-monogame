@@ -71,11 +71,12 @@ public class Sprite : Asset
 
         try
         {
-            XmlSerializer serializer = new XmlSerializer(typeof(SpriteDataXml), "https://schemas.coreessentials.monogame/2025/sprite");
             if (xml.XMLContent == null)
                 throw new InvalidOperationException("XML content is missing.");
 
-            var xmlData = SafeXml.Deserialize(serializer, xml.XMLContent) as SpriteDataXml
+            var xmlData = SafeXml.DeserializeWithNamespaces(typeof(SpriteDataXml), xml.XMLContent,
+                    "https://schemas.coreessentials.monogame/2025/sprite",
+                    "http://schemas.coreessentials.monogame/2025/sprite") as SpriteDataXml
                 ?? throw new InvalidOperationException("Failed to deserialize sprite metadata.");
 
             // Convert XML data to SpriteMeta format

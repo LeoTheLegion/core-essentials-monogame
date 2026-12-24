@@ -35,4 +35,41 @@ internal static class SafeXml
         using var reader = XmlReader.Create(new StringReader(xmlContent), DtdFreeSettings);
         return serializer.Deserialize(reader);
     }
+
+    /// <summary>
+    /// Deserializes <paramref name="xmlContent"/> trying each namespace in order, with DTDs
+    /// prohibited. Accepts legacy <c>http://</c> documents alongside the canonical
+    /// <c>https://</c> ones for the CoreEssentials asset namespaces.
+    /// </summary>
+    /// <exception cref="System.Xml.XmlException">Thrown when no namespace matches or the XML is malformed.</exception>
+    public static object? DeserializeWithNamespaces(Type type, string xmlContent, params string[] namespaces)
+    {
+        Exception? lastError = null;
+        foreach (var ns in namespaces)
+        {
+            try
+            {
+                // XmlSerializer(type, ns) is ignored when the type carries an
+                // [XmlRoot(Namespace = ...)] attribute, so override the root
+                // namespace per attempt instead.
+                var existing = type.GetCustomAttributes(typeof(XmlRootAttribute), false).FirstOrDefault() as XmlRootAttribute;
+                var overrides = new XmlAttributeOverrides();
+                overrides.Add(type, new XmlAttributes
+                {
+                    XmlRoot = new XmlRootAttribute
+                    {
+                        ElementName = existing?.ElementName ?? type.Name,
+                        Namespace = ns,
+                        IsNullable = existing?.IsNullable ?? false,
+                    }
+                });
+                return Deserialize(new XmlSerializer(type, overrides), xmlContent);
+            }
+            catch (Exception ex)
+            {
+                lastError = ex;
+            }
+        }
+        throw lastError ?? new InvalidOperationException("No XML namespaces were provided.");
+    }
 }

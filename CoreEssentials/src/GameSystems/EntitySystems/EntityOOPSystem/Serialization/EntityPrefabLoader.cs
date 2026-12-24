@@ -402,10 +402,25 @@ public static class EntityPrefabLoader
         foreach (var prop in properties)
         {
             var property = type.GetProperty(prop.Key, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public);
-            if (property != null && property.CanWrite)
+            if (property == null)
+            {
+                Console.WriteLine($"[Prefab] Property '{prop.Key}' does not match a public property on '{type.Name}' — skipped.");
+                continue;
+            }
+            if (!property.CanWrite)
+            {
+                Console.WriteLine($"[Prefab] Property '{prop.Key}' on '{type.Name}' is not writable — skipped. Set it on the entity transform instead (e.g. Scale).");
+                continue;
+            }
+
+            try
             {
                 object value = SerializationUtils.ParseValue(property.PropertyType, prop.Value);
                 property.SetValue(component, value);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[Prefab] Could not apply property '{prop.Key}' on '{type.Name}': {ex.Message}");
             }
         }
     }

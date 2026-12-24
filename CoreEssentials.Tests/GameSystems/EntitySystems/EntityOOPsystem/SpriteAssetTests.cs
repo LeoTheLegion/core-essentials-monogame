@@ -27,12 +27,14 @@ namespace CoreEssentials.Tests.GameSystems.EntitySystems.EntityOOPsystem
         /// each sprite's XML metadata (read by XMLAsset) plus its texture2d source
         /// (loaded by Texture2DAsset, whose mock content returns a null-safe Texture2D).
         /// </summary>
-        private static void StageSprites(params string[] assetNames)
+        private static void StageSprites(params string[] assetNames) => StageSpritesWithScheme("https", assetNames);
+
+        private static void StageSpritesWithScheme(string scheme, params string[] assetNames)
         {
             foreach (var name in assetNames)
                 WriteContent(name,
                     "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
-                    + "<SpriteData xmlns=\"https://schemas.coreessentials.monogame/2025/sprite\">\n"
+                    + $"<SpriteData xmlns=\"{scheme}://schemas.coreessentials.monogame/2025/sprite\">\n"
                     + "  <SourceType>texture2d</SourceType>\n"
                     + "  <Source>Sprites/spriteasset_tex.xml</Source>\n"
                     + "  <Frame>0</Frame>\n"
@@ -61,6 +63,18 @@ namespace CoreEssentials.Tests.GameSystems.EntitySystems.EntityOOPsystem
 
             Assert.NotNull(comp.Sprite);
             Assert.Equal("Sprites/hero.xml", comp.Sprite.Name);
+        }
+
+        [Fact]
+        public void SpriteComponent_OnAttach_LegacyHttpNamespace_Loads()
+        {
+            StageSpritesWithScheme("http", "Sprites/legacy_hero.xml", "Sprites/spriteasset_tex.xml");
+            var entity = new TestEntity();
+
+            var comp = entity.AddComponent(new SpriteComponent { SpriteAsset = "Sprites/legacy_hero.xml" });
+
+            Assert.NotNull(comp.Sprite);
+            Assert.Equal("Sprites/legacy_hero.xml", comp.Sprite.Name);
         }
 
         [Fact]

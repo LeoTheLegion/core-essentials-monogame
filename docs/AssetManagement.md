@@ -211,6 +211,10 @@ Declared from XML (see `docs/XMLEntityDefinitions.md`):
 
 CoreEssentials uses XML files for defining complex assets:
 
+> **Namespaces:** use the canonical `https://schemas.coreessentials.monogame/2025/...`
+> namespaces (`sprite`, `spritesheet`, `audio`). Legacy `http://schemas.coreessentials.monogame/2025/...`
+> documents still load (both are accepted), but new content should use `https://`.
+
 ### Sprite Sheet XML
 
 ```xml
