@@ -43,7 +43,7 @@ jobs:
     - name: Extract version from csproj
       id: get_version
       run: |
-        VERSION=$(grep -oP '(?<=<Version>)[^<]+' CoreEssentials/CoreEssentials.csproj)
+        VERSION=$(sed -n 's/.*<Version>\([^<]*\)<\/Version>.*/\1/p' CoreEssentials/CoreEssentials.csproj | head -n 1)
         if [ -z "$VERSION" ]; then
           echo "::error::Could not extract version from CoreEssentials/CoreEssentials.csproj"
           exit 1
@@ -141,7 +141,7 @@ jobs:
     - name: Extract version from csproj
       id: get_version
       run: |
-        VERSION=$(grep -oP '(?<=<Version>)[^<]+' CoreEssentials/CoreEssentials.csproj)
+        VERSION=$(sed -n 's/.*<Version>\([^<]*\)<\/Version>.*/\1/p' CoreEssentials/CoreEssentials.csproj | head -n 1)
         if [ -z "$VERSION" ]; then
           echo "::error::Could not extract version from CoreEssentials/CoreEssentials.csproj"
           exit 1
@@ -236,7 +236,7 @@ jobs:
 
     - name: Verify tag version matches csproj version
       run: |
-        CSPROJ_VERSION=$(grep -oP '(?<=<Version>)[^<]+' CoreEssentials/CoreEssentials.csproj)
+        CSPROJ_VERSION=$(sed -n 's/.*<Version>\([^<]*\)<\/Version>.*/\1/p' CoreEssentials/CoreEssentials.csproj | head -n 1)
         TAG_VERSION="${{ needs.auto-tag.outputs.VERSION }}"
         if [ "$CSPROJ_VERSION" != "$TAG_VERSION" ]; then
           echo "::error::Version mismatch! Tag is v${TAG_VERSION} but csproj has version ${CSPROJ_VERSION}"
