@@ -34,7 +34,7 @@ jobs:
         GH_TOKEN: ${{ github.token }}
         GH_REPO: ${{ github.repository }}
       run: |
-        VERSION=$(grep -oP '(?<=<Version>)[^<]+' CoreEssentials/CoreEssentials.csproj)
+        VERSION=$(sed -n 's/.*<Version>\([^<]*\)<\/Version>.*/\1/p' CoreEssentials/CoreEssentials.csproj | head -n 1)
         if [ -z "$VERSION" ]; then
           echo "::error::Could not extract version from CoreEssentials/CoreEssentials.csproj"
           exit 1
@@ -65,9 +65,9 @@ jobs:
         GH_TOKEN: ${{ github.token }}
         GH_REPO: ${{ github.repository }}
       run: |
-        VERSION=$(grep -oP '(?<=<Version>)[^<]+' CoreEssentials/CoreEssentials.csproj)
+        VERSION=$(sed -n 's/.*<Version>\([^<]*\)<\/Version>.*/\1/p' CoreEssentials/CoreEssentials.csproj | head -n 1)
         git fetch origin "${{ github.base_ref }}"
-        BASE_VERSION=$(git show "origin/${{ github.base_ref }}:CoreEssentials/CoreEssentials.csproj" | grep -oP '(?<=<Version>)[^<]+')
+        BASE_VERSION=$(git show "origin/${{ github.base_ref }}:CoreEssentials/CoreEssentials.csproj" | sed -n 's/.*<Version>\([^<]*\)<\/Version>.*/\1/p' | head -n 1)
         if [ -z "$BASE_VERSION" ]; then
           echo "::error::Could not extract version from ${{ github.base_ref }}:CoreEssentials/CoreEssentials.csproj"
           exit 1
