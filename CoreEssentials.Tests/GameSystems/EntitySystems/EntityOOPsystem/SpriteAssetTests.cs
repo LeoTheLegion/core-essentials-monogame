@@ -27,9 +27,9 @@ namespace CoreEssentials.Tests.GameSystems.EntitySystems.EntityOOPsystem
         /// each sprite's XML metadata (read by XMLAsset) plus its texture2d source
         /// (loaded by Texture2DAsset, whose mock content returns a null-safe Texture2D).
         /// </summary>
-        private static void StageSprites(params string[] assetNames) => StageSprites("https", assetNames);
+        private static void StageSprites(params string[] assetNames) => StageSpritesWithScheme("https", assetNames);
 
-        private static void StageSprites(string scheme, params string[] assetNames)
+        private static void StageSpritesWithScheme(string scheme, params string[] assetNames)
         {
             foreach (var name in assetNames)
                 WriteContent(name,
@@ -68,7 +68,7 @@ namespace CoreEssentials.Tests.GameSystems.EntitySystems.EntityOOPsystem
         [Fact]
         public void SpriteComponent_OnAttach_LegacyHttpNamespace_Loads()
         {
-            StageSprites("http", "Sprites/legacy_hero.xml", "Sprites/spriteasset_tex.xml");
+            StageSpritesWithScheme("http", "Sprites/legacy_hero.xml", "Sprites/spriteasset_tex.xml");
             var entity = new TestEntity();
 
             var comp = entity.AddComponent(new SpriteComponent { SpriteAsset = "Sprites/legacy_hero.xml" });
