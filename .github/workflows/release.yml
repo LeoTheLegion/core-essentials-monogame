@@ -24,48 +24,9 @@ jobs:
     permissions:
       contents: read
 
-  # ── Job 0: Build MonoGame fork ───────────────────────────────────────────────
-  build-monogame:
-    if: github.ref_name == 'development'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-
-    steps:
-    - name: Checkout MonoGame fork
-      uses: actions/checkout@v4
-      with:
-        repository: LeoTheLegion/MonoGame
-        ref: feature/emscripten-audio-catchup
-        path: monogame
-        submodules: recursive
-
-    - name: Setup .NET
-      uses: actions/setup-dotnet@v4
-      with:
-        dotnet-version: 10.0.x
-
-    - name: Build MonoGame Native
-      working-directory: monogame
-      run: |
-        # Build only the Native framework (no shaders, no browser-wasm)
-        dotnet build MonoGame.Framework/MonoGame.Framework.Native.csproj -c Release
-
-    - name: Pack MonoGame.Framework.Native
-      working-directory: monogame
-      run: |
-        dotnet pack MonoGame.Framework/MonoGame.Framework.Native.csproj -c Release --no-build
-
-    - name: Upload MonoGame packages
-      uses: actions/upload-artifact@v4
-      with:
-        name: monogame-packages
-        path: monogame/Artifacts/MonoGame.Framework/Native/Release/*.nupkg
-        retention-days: 1
-
   # ── Job 1: Publish package to GitHub Packages on development ────────────────
   publish-github-packages:
-    needs: [ci, build-monogame]
+    needs: [ci]
     if: github.ref_name == 'development'
     runs-on: ubuntu-latest
     permissions:
