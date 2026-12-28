@@ -75,10 +75,10 @@ namespace CoreEssentials
         public GraphicsDeviceManager Graphics => _graphics;
 
         /// <summary>Gets or sets the logical render resolution the scene, post-passes and GUI draw into before being scaled to the window.</summary>
-        public Point RenderResolution { get; set; } = new Point(1280, 720);
+        public virtual Point RenderResolution { get; set; } = new Point(1280, 720);
 
         /// <summary>Gets or sets how the logical render target is scaled to fit the window.</summary>
-        public ScalingMode ScalingMode { get; set; } = ScalingMode.Fit;
+        public virtual ScalingMode ScalingMode { get; set; } = ScalingMode.Fit;
 
         /// <summary>
         /// Gets the <see cref="SceneManager"/> responsible for managing game scenes.
