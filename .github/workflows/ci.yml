@@ -153,7 +153,15 @@ jobs:
     - name: Restore dependencies
       # The repo nuget.config clears all package sources, so the fork feed
       # must be passed explicitly as an additional restore source.
-      run: dotnet restore CoreEssentials/CoreEssentials.csproj -p:RestoreAdditionalProjectSources="$GITHUB_WORKSPACE/monogame-packages"
+      # MONOGAME_PATH points the repo's local-monogame feed at the downloaded
+      # artifact folder; without it the feed expands to a literal path that
+      # does not exist and restore fails with NU1301.
+      env:
+        MONOGAME_PATH: ${{ github.workspace }}
+      run: |
+        mkdir -p "$MONOGAME_PATH/Artifacts/nuget"
+        cp "$GITHUB_WORKSPACE/monogame-packages/"*.nupkg "$MONOGAME_PATH/Artifacts/nuget/"
+        dotnet restore CoreEssentials/CoreEssentials.csproj -p:RestoreAdditionalProjectSources="$GITHUB_WORKSPACE/monogame-packages"
 
     - name: Build
       run: dotnet build CoreEssentials/CoreEssentials.csproj --no-restore -c Release
@@ -214,8 +222,15 @@ jobs:
     - name: Restore dependencies
       # The repo nuget.config clears all package sources, so the fork feed
       # must be passed explicitly as an additional restore source.
+      # MONOGAME_PATH points the repo's local-monogame feed at the downloaded
+      # artifact folder; without it the feed expands to a literal path that
+      # does not exist and restore fails with NU1301.
       shell: pwsh
+      env:
+        MONOGAME_PATH: ${{ github.workspace }}
       run: |
+        New-Item -ItemType Directory -Force -Path "$env:MONOGAME_PATH/Artifacts/nuget" | Out-Null
+        Copy-Item "$env:GITHUB_WORKSPACE/monogame-packages/*.nupkg" "$env:MONOGAME_PATH/Artifacts/nuget" -Force
         dotnet restore CoreEssentials.Tests/CoreEssentials.Tests.csproj -p:RestoreAdditionalProjectSources="$env:GITHUB_WORKSPACE/monogame-packages"
         dotnet restore CoreEssentials.Playground.Tests/CoreEssentials.Playground.Tests.csproj -p:RestoreAdditionalProjectSources="$env:GITHUB_WORKSPACE/monogame-packages"
 

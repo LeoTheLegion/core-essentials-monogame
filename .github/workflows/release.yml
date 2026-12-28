@@ -112,7 +112,15 @@ jobs:
         dotnet nuget add source "$GITHUB_WORKSPACE/monogame-packages" --name monogame-fork
 
     - name: Restore dependencies
-      run: dotnet restore CoreEssentials/CoreEssentials.csproj
+      # MONOGAME_PATH points the repo's local-monogame feed at the downloaded
+      # artifact folder; without it the feed expands to a literal path that
+      # does not exist and restore fails with NU1301.
+      env:
+        MONOGAME_PATH: ${{ github.workspace }}
+      run: |
+        mkdir -p "$MONOGAME_PATH/Artifacts/nuget"
+        cp "$GITHUB_WORKSPACE/monogame-packages/"*.nupkg "$MONOGAME_PATH/Artifacts/nuget/"
+        dotnet restore CoreEssentials/CoreEssentials.csproj
 
     - name: Build
       run: dotnet build CoreEssentials/CoreEssentials.csproj --no-restore -c Release
