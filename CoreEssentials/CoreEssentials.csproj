@@ -27,7 +27,7 @@
       <PrivateAssets>All</PrivateAssets>
     </PackageReference>
     <!-- Temporary: point at fork with Emscripten audio catch-up fix.
-         Will move back to NuGet.org once PR libsdl-org/SDL 17076 merges
+         Will move back to NuGet.org once PR libsdl-org/SDL#17076 merges
          and a stock MonoGame release includes the fix. -->
     <PackageReference Include="MonoGame.Framework.Native" Version="3.8.3.1">
       <PrivateAssets>All</PrivateAssets>
