@@ -144,10 +144,6 @@ jobs:
         name: monogame-packages
         path: monogame-packages
 
-    - name: Add local NuGet feed
-      run: |
-        dotnet nuget add source "$GITHUB_WORKSPACE/monogame-packages" --name monogame-fork
-
     - name: Cache NuGet packages
       uses: actions/cache@v4
       with:
@@ -155,14 +151,16 @@ jobs:
         key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
 
     - name: Restore dependencies
-      run: dotnet restore CoreEssentials/CoreEssentials.csproj
-      
+      # The repo nuget.config clears all package sources, so the fork feed
+      # must be passed explicitly as an additional restore source.
+      run: dotnet restore CoreEssentials/CoreEssentials.csproj -p:RestoreAdditionalProjectSources="$GITHUB_WORKSPACE/monogame-packages"
+
     - name: Build
       run: dotnet build CoreEssentials/CoreEssentials.csproj --no-restore -c Release
-      
+
     - name: Pack (verify packaging works)
       run: dotnet pack CoreEssentials/CoreEssentials.csproj --no-build -c Release
-      
+
     - name: Upload build artifacts
       uses: actions/upload-artifact@v4
       with:
@@ -190,6 +188,12 @@ jobs:
       with:
         dotnet-version: 10.0.x
 
+    - name: Download MonoGame packages
+      uses: actions/download-artifact@v4
+      with:
+        name: monogame-packages
+        path: monogame-packages
+
     - name: Cache NuGet packages
       uses: actions/cache@v4
       with:
@@ -197,6 +201,7 @@ jobs:
         key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
 
     - name: Restore local tools (mgcb)
+      shell: pwsh
       run: |
         # Restore the MGCB local tool manifest sequentially, before the build.
         # Without this, the per-project `dotnet tool restore` calls triggered by
@@ -207,9 +212,12 @@ jobs:
         Pop-Location
 
     - name: Restore dependencies
+      # The repo nuget.config clears all package sources, so the fork feed
+      # must be passed explicitly as an additional restore source.
+      shell: pwsh
       run: |
-        dotnet restore CoreEssentials.Tests/CoreEssentials.Tests.csproj
-        dotnet restore CoreEssentials.Playground.Tests/CoreEssentials.Playground.Tests.csproj
+        dotnet restore CoreEssentials.Tests/CoreEssentials.Tests.csproj -p:RestoreAdditionalProjectSources="$env:GITHUB_WORKSPACE/monogame-packages"
+        dotnet restore CoreEssentials.Playground.Tests/CoreEssentials.Playground.Tests.csproj -p:RestoreAdditionalProjectSources="$env:GITHUB_WORKSPACE/monogame-packages"
 
     - name: Build
       run: |
