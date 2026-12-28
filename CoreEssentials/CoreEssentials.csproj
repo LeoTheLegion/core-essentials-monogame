@@ -4,7 +4,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>CoreEssentials</RootNamespace>
     <PackageId>CoreEssentials-MonoGame</PackageId>
-    <Version>0.23.1</Version>
+    <Version>0.23.2</Version>
     <Authors>Michael Mena</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Company>LeoTheLegion</Company>
@@ -24,6 +24,12 @@
   <ItemGroup>
     <PackageReference Include="FontStashSharp.MonoGame" Version="1.6.2" />
     <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.2.1105">
+      <PrivateAssets>All</PrivateAssets>
+    </PackageReference>
+    <!-- Temporary: point at fork with Emscripten audio catch-up fix.
+         Will move back to NuGet.org once PR libsdl-org/SDL#17076 merges
+         and a stock MonoGame release includes the fix. -->
+    <PackageReference Include="MonoGame.Framework.Native" Version="3.8.3.1">
       <PrivateAssets>All</PrivateAssets>
     </PackageReference>
     <PackageReference Include="Aether.Physics2D.Diagnostics.MG" Version="2.1.1" />
