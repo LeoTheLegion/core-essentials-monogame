@@ -190,8 +190,9 @@ public class ParticleSystemComponent : EntityComponent, IDrawableComponent
     }
 
     // Mirrors SpriteComponent's auto-created no-effect shader so the effect run
-    // participates in the world batch like every other sprite draw.
-    private static ShaderComponent EnsureShaderComponent(Entity owner)
+    // participates in the world batch like every other sprite draw. Internal so the
+    // prefab finish pass can call it once deferred attaches have completed.
+    internal static ShaderComponent EnsureShaderComponent(Entity owner)
     {
         if (owner.TryGetComponent<ShaderComponent>(out var existing) && existing != null)
             return existing;

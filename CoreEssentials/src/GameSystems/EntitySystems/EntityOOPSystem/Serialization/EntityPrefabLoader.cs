@@ -313,6 +313,10 @@ public static class EntityPrefabLoader
         // almost always an authoring gap, so auto-create a basic one (no effect) and warn to declare it in XML.
         EnsureShaderForSprites(entity);
 
+        // Same guarantee for particle emitters, which draw through the same batch.
+        if (entity.TryGetComponent<Components.BuiltIn.ParticleSystemComponent>(out var emitter) && emitter != null)
+            Components.BuiltIn.ParticleSystemComponent.EnsureShaderComponent(entity);
+
         for (int i = 0; i < template.Children.Count && i < entity.Children.Count; i++)
         {
             AttachPreOrder(entity.Children[i], template.Children[i]);
