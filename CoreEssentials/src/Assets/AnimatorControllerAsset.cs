@@ -302,6 +302,19 @@ public class AnimatorControllerAsset : Asset
     }
 
     /// <summary>
+    /// Initializes a new instance of the <see cref="AnimatorControllerAsset"/> class
+    /// for lazy XML loading. Required as a one-argument constructor:
+    /// <c>AssetManager.LoadAsset</c> instantiates assets with
+    /// <c>Activator.CreateInstance(type, assetName)</c>, which only matches
+    /// an exact single-argument constructor.
+    /// </summary>
+    /// <param name="name">The name of the XML asset to load.</param>
+    public AnimatorControllerAsset(string name)
+        : this(name, null, null, null)
+    {
+    }
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="AnimatorControllerAsset"/> class,
     /// populated from already-built model objects (used by code-built controllers).
     /// </summary>

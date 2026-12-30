@@ -310,6 +310,21 @@ namespace CoreEssentials.Tests.GameSystems.EntitySystems.EntityOOPsystem
         }
 
         [Fact]
+        public void OneArgumentCtor_ConstructsEmptyControllerForAssetManager()
+        {
+            // AssetManager.LoadAsset uses Activator.CreateInstance(type, assetName),
+            // which requires an exact one-argument constructor.
+            var controller = Activator.CreateInstance(typeof(AnimatorControllerAsset), "test.xml")
+                as AnimatorControllerAsset;
+
+            Assert.NotNull(controller);
+            Assert.Equal("test.xml", controller!.Name);
+            Assert.Empty(controller.Parameters);
+            Assert.Empty(controller.States);
+            Assert.Empty(controller.Transitions);
+        }
+
+        [Fact]
         public void Play_UnknownState_Throws()
         {
             var comp = new AnimatorComponent();
