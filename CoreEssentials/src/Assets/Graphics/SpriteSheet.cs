@@ -25,6 +25,12 @@ public class SpriteSheet : Asset
     private Rectangle[]? _frames;
     
     /// <summary>
+    /// Gets the texture asset backing this sprite sheet, or null when not loaded yet.
+    /// Used for instanced-rendering batching so sheet-backed sprites still batch by z-layer.
+    /// </summary>
+    public Texture2DAsset? TextureAsset => _texture;
+
+    /// <summary>
     /// Gets the texture used by this sprite sheet.
     /// </summary>
     public Texture2D? Texture => _texture?.Texture;

@@ -1,4 +1,5 @@
 using System;
+using System.Reflection;
 using CoreEssentials.Assets;
 using Microsoft.Xna.Framework;
 using Xunit;
@@ -340,5 +341,25 @@ namespace CoreEssentials.Tests.Asset
 
         // Number of decimal places to ignore when comparing computed frame-rate floats.
         private const int FrameRatePrecision = 5;
+
+        [Fact]
+        public void Texture_SpritesheetSprite_ReturnsSheetTextureAsset()
+        {
+            var sheetTexture = new Texture2DAsset("sheet_texture");
+            var sheet = new SpriteSheet("sheet.xml");
+            typeof(SpriteSheet).GetField("_texture", BindingFlags.NonPublic | BindingFlags.Instance)!
+                .SetValue(sheet, sheetTexture);
+            var sprite = new Sprite("sprite.xml") { TestSpriteSheet = sheet };
+
+            Assert.Same(sheetTexture, sprite.Texture);
+        }
+
+        [Fact]
+        public void Texture_SpritesheetSpriteWithoutTexture_ReturnsNull()
+        {
+            var sprite = new Sprite("sprite.xml") { TestSpriteSheet = new SpriteSheet("sheet.xml") };
+
+            Assert.Null(sprite.Texture);
+        }
     }
 }

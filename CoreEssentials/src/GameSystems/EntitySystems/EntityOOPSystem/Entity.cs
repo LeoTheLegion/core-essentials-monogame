@@ -304,7 +304,7 @@ public abstract class Entity
 
     /// <summary>
     /// Registers a sprite's texture for instanced rendering on this entity.
-    /// If the sprite uses a SpriteSheet, the texture will be null and batching won't apply.
+    /// Spritesheet sprites register the sheet's texture so they batch by z-layer.
     /// </summary>
     /// <param name="sprite">The sprite to extract the texture from.</param>
     public void RegisterForInstancedRendering(Sprite sprite)

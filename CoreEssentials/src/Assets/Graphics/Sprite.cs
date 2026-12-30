@@ -22,10 +22,12 @@ public class Sprite : Asset
 
     /// <summary>
     /// Gets the underlying texture asset for this sprite.
-    /// Returns null when this sprite uses a SpriteSheet (sheet textures are not batched directly).
+    /// For a <c>texture2d</c> sprite this is its texture; for a spritesheet sprite it is the
+    /// sheet's texture, so sheet-backed entities still group into z-layer batches. Null when
+    /// the sprite (or its sheet) is not loaded yet.
     /// Used for instanced rendering/batching optimization.
     /// </summary>
-    public Texture2DAsset? Texture => TestTexture;
+    public Texture2DAsset? Texture => TestTexture ?? TestSpriteSheet?.TextureAsset;
 
     /// <summary>
     /// Gets the underlying SpriteSheet used by this sprite, or null for a <c>texture2d</c> sprite.
