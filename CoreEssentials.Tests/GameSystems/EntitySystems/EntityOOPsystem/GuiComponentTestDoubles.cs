@@ -28,10 +28,14 @@ internal sealed class RecordingDrawTarget : IGuiDrawTarget
 {
     public readonly List<(Vector2 Position, Vector2 Size, Color Color)> Rectangles = new();
     public readonly List<(Texture2D Texture, Vector2 Position, Vector2 Size, Color Tint)> Textures = new();
+    public readonly List<(Texture2D Texture, Rectangle Source, Vector2 Position, Vector2 Size, Color Tint)> TextureRegions = new();
 
     public void DrawRectangle(Vector2 position, Vector2 size, Color color) => Rectangles.Add((position, size, color));
 
     public void DrawTexture(Texture2D texture, Vector2 position, Vector2 size, Color tint) => Textures.Add((texture, position, size, tint));
+
+    public void DrawTextureRegion(Texture2D texture, Rectangle source, Vector2 position, Vector2 size, Color tint)
+        => TextureRegions.Add((texture, source, position, size, tint));
 
     public void DrawString(SpriteFont font, string text, Vector2 position, Color color, float rotation, Vector2 origin, Vector2 scale)
         => throw new System.NotSupportedException("Production SpriteFontGuiFont only; tests use FakeFont.");
