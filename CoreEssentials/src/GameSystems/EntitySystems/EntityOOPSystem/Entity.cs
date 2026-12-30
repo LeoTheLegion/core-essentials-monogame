@@ -254,6 +254,32 @@ public abstract class Entity
     public float LocalRotation { get; set; } = 0f;
 
     /// <summary>
+    /// Sets the position in local space: when this entity has a parent, writes
+    /// <see cref="LocalPosition"/>; otherwise writes <see cref="Position"/>.
+    /// </summary>
+    /// <param name="position">The local-space position to set.</param>
+    public void SetLocalPosition(Vector2 position)
+    {
+        if (Parent != null)
+            LocalPosition = position;
+        else
+            Position = position;
+    }
+
+    /// <summary>
+    /// Sets the rotation in local space: when this entity has a parent, writes
+    /// <see cref="LocalRotation"/>; otherwise writes <see cref="Rotation"/>.
+    /// </summary>
+    /// <param name="rotation">The local-space rotation in radians to set.</param>
+    public void SetLocalRotation(float rotation)
+    {
+        if (Parent != null)
+            LocalRotation = rotation;
+        else
+            Rotation = rotation;
+    }
+
+    /// <summary>
     /// The current texture asset used for instanced rendering batching.
     /// Entities sharing the same <see cref="BatchTexture"/> are rendered in a single SpriteBatch call.
     /// </summary>

@@ -97,17 +97,17 @@ public class TransformClip
         if (from.Position.HasValue && to.Position.HasValue)
             sample.Position = Vector2.Lerp(from.Position.Value, to.Position.Value, t);
         else
-            sample.Position = to.Position ?? from.Position;
+            sample.Position = from.Position ?? to.Position;
 
         if (from.Rotation.HasValue && to.Rotation.HasValue)
             sample.Rotation = MathHelper.Lerp(from.Rotation.Value, to.Rotation.Value, t);
         else
-            sample.Rotation = to.Rotation ?? from.Rotation;
+            sample.Rotation = from.Rotation ?? to.Rotation;
 
         if (from.Scale.HasValue && to.Scale.HasValue)
             sample.Scale = Vector2.Lerp(from.Scale.Value, to.Scale.Value, t);
         else
-            sample.Scale = to.Scale ?? from.Scale;
+            sample.Scale = from.Scale ?? to.Scale;
     }
 }
 

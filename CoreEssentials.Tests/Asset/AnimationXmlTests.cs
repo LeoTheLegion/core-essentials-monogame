@@ -16,6 +16,7 @@ public class AnimationXmlTests
 {
     private const string ClipNamespace = "https://schemas.coreessentials.monogame/2025/transformclip";
     private const string SetNamespace = "https://schemas.coreessentials.monogame/2025/animation";
+    private const string AnimationClipNamespace = "https://schemas.coreessentials.monogame/2025/animationclip";
 
     private static T Deserialize<T>(string xml, string ns, string rootElement) where T : class
     {
@@ -134,5 +135,103 @@ public class AnimationXmlTests
         var data = Deserialize<AnimationSetAsset.AnimationSetDataXml>(xml, SetNamespace, "AnimationSetData");
 
         Assert.Empty(data.Animations ?? new System.Collections.Generic.List<AnimationSetAsset.AnimationSetDataXml.AnimationXml>());
+    }
+
+    [Fact]
+    public void AnimationClipXml_ParsesTracksKeysAndEvents()
+    {
+        var xml = $"""
+            <AnimationClipData xmlns="{AnimationClipNamespace}">
+              <Name>arm_recoil</Name>
+              <FrameRate>60</FrameRate>
+              <Length>0.35</Length>
+              <WrapMode>Loop</WrapMode>
+              <Track>
+                <Path>Arm</Path>
+                <Property>localPosition.x</Property>
+                <Key>
+                  <Time>0</Time>
+                  <Value>0</Value>
+                  <InTangent>0</InTangent>
+                  <OutTangent>-160</OutTangent>
+                  <OutTangentMode>Smooth</OutTangentMode>
+                </Key>
+                <Key>
+                  <Time>0.15</Time>
+                  <Value>-24</Value>
+                </Key>
+              </Track>
+              <Event>
+                <Time>0.05</Time>
+                <FunctionName>OnMuzzleFlash</FunctionName>
+                <FloatParameter>1</FloatParameter>
+              </Event>
+            </AnimationClipData>
+            """;
+
+        var data = Deserialize<AnimationClipAsset.AnimationClipDataXml>(xml, AnimationClipNamespace, "AnimationClipData");
+
+        Assert.Equal("arm_recoil", data.Name);
+        Assert.Equal(60f, data.FrameRate!.Value);
+        Assert.Equal(0.35f, data.Length!.Value);
+        Assert.Equal("Loop", data.WrapMode);
+        var track = Assert.Single(data.Tracks!);
+        Assert.Equal("Arm", track.Path);
+        Assert.Equal("localPosition.x", track.Property);
+        var keys = track.Keys!;
+        Assert.Equal(2, keys.Count);
+        Assert.Equal(0f, keys[0].Time);
+        Assert.Equal(-160f, keys[0].OutTangent!.Value);
+        Assert.Equal("Smooth", keys[0].OutTangentMode);
+        Assert.Null(keys[0].InTangentMode);
+        Assert.Null(keys[1].InTangent);
+        var animationEvent = Assert.Single(data.Events!);
+        Assert.Equal(0.05f, animationEvent.Time);
+        Assert.Equal("OnMuzzleFlash", animationEvent.FunctionName);
+        Assert.Equal(1f, animationEvent.FloatParameter!.Value);
+        Assert.Null(animationEvent.IntParameter);
+        Assert.Null(animationEvent.StringParameter);
+    }
+
+    [Fact]
+    public void AnimationClipXml_LegacyHttpNamespace_Parses()
+    {
+        var xml = """
+            <AnimationClipData xmlns="http://schemas.coreessentials.monogame/2025/animationclip">
+              <Name>legacy</Name>
+              <Track>
+                <Path></Path>
+                <Property>localRotation</Property>
+                <Key><Time>0</Time><Value>0.5</Value><InTangentMode>Constant</InTangentMode></Key>
+              </Track>
+            </AnimationClipData>
+            """;
+
+        var data = SafeXml.DeserializeWithNamespaces(
+            typeof(AnimationClipAsset.AnimationClipDataXml), xml,
+            AnimationClipNamespace, "http://schemas.coreessentials.monogame/2025/animationclip")
+            as AnimationClipAsset.AnimationClipDataXml;
+
+        Assert.NotNull(data);
+        Assert.Equal("legacy", data!.Name);
+        Assert.Null(data.FrameRate);
+        Assert.Null(data.Length);
+        Assert.Null(data.WrapMode);
+        var legacyTrack = Assert.Single(data.Tracks!);
+        var legacyKey = Assert.Single(legacyTrack.Keys!);
+        Assert.Equal("Constant", legacyKey.InTangentMode);
+        Assert.Equal(0.5f, legacyKey.Value);
+    }
+
+    [Fact]
+    public void AnimationClipXml_MissingTracksAndEvents_ReturnsNullLists()
+    {
+        var xml = $"<AnimationClipData xmlns=\"{AnimationClipNamespace}\"><Name>empty</Name></AnimationClipData>";
+
+        var data = Deserialize<AnimationClipAsset.AnimationClipDataXml>(xml, AnimationClipNamespace, "AnimationClipData");
+
+        Assert.Equal("empty", data.Name);
+        Assert.Empty(data.Tracks ?? new System.Collections.Generic.List<AnimationClipAsset.AnimationClipDataXml.TrackXml>());
+        Assert.Empty(data.Events ?? new System.Collections.Generic.List<AnimationClipAsset.AnimationClipDataXml.EventXml>());
     }
 }

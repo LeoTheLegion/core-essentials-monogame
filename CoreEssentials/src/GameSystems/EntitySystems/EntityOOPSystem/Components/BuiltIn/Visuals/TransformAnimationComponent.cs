@@ -112,9 +112,9 @@ public class TransformAnimationComponent : EntityComponent
 
         var sample = _player.Update(gameTime);
         if (sample.Position.HasValue)
-            Owner.Position = sample.Position.Value;
+            Owner.SetLocalPosition(sample.Position.Value);
         if (sample.Rotation.HasValue)
-            Owner.Rotation = sample.Rotation.Value;
+            Owner.SetLocalRotation(sample.Rotation.Value);
         if (sample.Scale.HasValue)
             Owner.Scale = sample.Scale.Value;
     }

@@ -88,6 +88,25 @@ public class TransformClipTests
     }
 
     [Fact]
+    public void Sample_OneSidedChannel_HoldsPresentValueAcrossSpan()
+    {
+        var clip = new TransformClip(new[]
+        {
+            new Keyframe(0f, position: new Vector2(10, 10)),
+            new Keyframe(1f, position: new Vector2(20, 20), rotation: 1f),
+            new Keyframe(2f, rotation: 2f),
+        });
+
+        var middle = clip.Sample(0.5f);
+        Assert.Equal(new Vector2(15, 15), middle.Position);
+        Assert.Equal(1f, middle.Rotation!.Value, precision: 5);
+
+        var oneSided = clip.Sample(1.5f);
+        Assert.Equal(new Vector2(20, 20), oneSided.Position);
+        Assert.Equal(1.5f, oneSided.Rotation!.Value, precision: 5);
+    }
+
+    [Fact]
     public void Constructor_SortsKeyframesByTime()
     {
         var clip = new TransformClip(new[]

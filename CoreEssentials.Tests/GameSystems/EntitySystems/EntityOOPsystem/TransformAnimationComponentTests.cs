@@ -19,6 +19,12 @@ namespace CoreEssentials.Tests.GameSystems.EntitySystems.EntityOOPsystem
             new Keyframe(0.2f, position: new Vector2(100, 50), scale: Vector2.One),
         });
 
+        private static TransformClip Spin() => new(new[]
+        {
+            new Keyframe(0f, rotation: 0f),
+            new Keyframe(0.2f, rotation: 1f),
+        });
+
         private class TestEntity : Entity
         {
         }
@@ -35,6 +41,39 @@ namespace CoreEssentials.Tests.GameSystems.EntitySystems.EntityOOPsystem
 
             Assert.Equal(new Vector2(50, 25), entity.Position);
             Assert.Equal(new Vector2(0.75f, 0.75f), entity.Scale);
+        }
+
+        [Fact]
+        public void Update_Parented_AppliesSampleToLocalPosition()
+        {
+            var parent = new TestEntity { Position = new Vector2(100, 100) };
+            var child = new TestEntity { LocalPosition = new Vector2(10, 10) };
+            parent.AddChild(child);
+            var comp = new TransformAnimationComponent();
+            child.AddComponent(comp);
+            comp.SetClip(PopIn());
+
+            child.Update(new GameTime(TimeSpan.Zero, TimeSpan.FromMilliseconds(100)));
+
+            Assert.Equal(new Vector2(50, 25), child.LocalPosition);
+            Assert.Equal(parent.Position + child.LocalPosition, child.Position);
+            Assert.Equal(new Vector2(150, 125), child.Position);
+        }
+
+        [Fact]
+        public void Update_Parented_AppliesSampleToLocalRotation()
+        {
+            var parent = new TestEntity { Rotation = 0.25f };
+            var child = new TestEntity { LocalRotation = 0.1f };
+            parent.AddChild(child);
+            var comp = new TransformAnimationComponent();
+            child.AddComponent(comp);
+            comp.SetClip(Spin());
+
+            child.Update(new GameTime(TimeSpan.Zero, TimeSpan.FromMilliseconds(100)));
+
+            Assert.Equal(0.5f, child.LocalRotation, precision: 5);
+            Assert.Equal(0.75f, child.Rotation, precision: 5);
         }
 
         [Fact]

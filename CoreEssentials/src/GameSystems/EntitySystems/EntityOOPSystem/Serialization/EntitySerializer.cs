@@ -496,6 +496,9 @@ public class DefaultComponentFactory : IComponentFactory
         // AnimationComponent has a parameterless constructor
         Register<Components.BuiltIn.AnimationComponent>("AnimationComponent");
 
+        // AnimatorComponent has a parameterless constructor
+        Register<Components.BuiltIn.AnimatorComponent>("AnimatorComponent");
+
         // TransformAnimationComponent has a parameterless constructor
         Register<Components.BuiltIn.TransformAnimationComponent>("TransformAnimationComponent");
 
