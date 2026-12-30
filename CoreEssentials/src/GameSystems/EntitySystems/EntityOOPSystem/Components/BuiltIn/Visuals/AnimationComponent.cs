@@ -1,11 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Xml.Linq;
 using CoreEssentials.Assets;
 using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components;
-using CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Serialization;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 
 namespace CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components.BuiltIn;
 
@@ -21,7 +19,20 @@ public class AnimationComponent : EntityComponent
 {
     private readonly Dictionary<string, AnimationState> _animations = new();
     private readonly Dictionary<string, Sprite> _sprites = new();
+    private readonly Dictionary<string, SpriteEffects> _flips = new();
     private string? _currentAnimation;
+
+    /// <summary>
+    /// Raised when a non-looping animation reaches its last frame. The argument is the
+    /// name of the animation that completed.
+    /// </summary>
+    public event EventHandler<string>? AnimationCompleted;
+
+    /// <summary>
+    /// Raised whenever an animation advances to a new frame. The first argument is the
+    /// animation name; the second is the new frame index.
+    /// </summary>
+    public event EventHandler<(string Name, int Frame)>? FrameChanged;
 
     /// <summary>
     /// Gets the names of all animations registered on this component.
@@ -64,6 +75,15 @@ public class AnimationComponent : EntityComponent
     public string AnimationName { get; set; } = "walk";
 
     /// <summary>
+    /// Gets or sets the asset name of an <see cref="AnimationSetAsset"/> to load via the
+    /// <see cref="AssetManager"/> (e.g. "Animations/character.xml"). When set,
+    /// <see cref="OnAttach"/> registers every animation in the set (looping, speed and flip
+    /// defaults included) and plays <see cref="AnimationName"/> if the set contains it.
+    /// Animations already registered in code always win over set entries of the same name.
+    /// </summary>
+    public string AnimationSetAsset { get; set; } = "";
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="AnimationComponent"/> class.
     /// </summary>
     public AnimationComponent()
@@ -77,6 +97,35 @@ public class AnimationComponent : EntityComponent
     public override void OnAttach()
     {
         base.OnAttach();
+
+        // Resolve a declaratively declared animation set first: register every entry, then
+        // play AnimationName if the set contains it. Code-registered animations always win
+        // over set entries of the same name.
+        if (!string.IsNullOrWhiteSpace(AnimationSetAsset))
+        {
+            try
+            {
+                var set = AssetManager.LoadAsset<AnimationSetAsset>(AnimationSetAsset);
+                foreach (var definition in set.Animations.Values)
+                {
+                    if (_animations.ContainsKey(definition.Name))
+                        continue;
+
+                    AddAnimation(definition.Name, definition.Sprite);
+                    var state = _animations[definition.Name];
+                    state.IsLooping = definition.Looping;
+                    state.Speed = definition.Speed;
+                    _flips[definition.Name] = definition.Flip;
+                }
+
+                if (_animations.ContainsKey(AnimationName))
+                    Play(AnimationName);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[AnimationComponent] Could not load animation set '{AnimationSetAsset}': {ex.Message}");
+            }
+        }
 
         // Resolve a declaratively declared sprite asset: load it, register it under AnimationName,
         // and start playing. Skipped when an animation is already registered under that name —
@@ -110,12 +159,14 @@ public class AnimationComponent : EntityComponent
         if (_animations.ContainsKey(name))
             throw new InvalidOperationException($"An animation named '{name}' already exists.");
 
-        _animations[name] = new AnimationState(sprite);
+        var state = new AnimationState(sprite);
+        state.AnimationCompleted += (_, _) => AnimationCompleted?.Invoke(this, name);
+        _animations[name] = state;
         _sprites[name] = sprite;
     }
 
     /// <summary>
-    /// Plays the named animation and stops all other animations.
+    /// Plays the named animation from its first frame and pauses all other animations.
     /// </summary>
     /// <param name="name">The name of the animation to play.</param>
     public void Play(string name)
@@ -126,8 +177,52 @@ public class AnimationComponent : EntityComponent
         foreach (var other in _animations.Values)
             other.Pause();
 
-        state.Play();
+        state.Reset();
         _currentAnimation = name;
+    }
+
+    /// <summary>
+    /// Pauses an animation at its current frame.
+    /// </summary>
+    /// <param name="name">The name of the animation to pause. If null, all animations pause.</param>
+    public void Pause(string? name = null)
+    {
+        if (name == null)
+        {
+            foreach (var animState in _animations.Values)
+                animState.Pause();
+            return;
+        }
+
+        if (!_animations.TryGetValue(name, out var state))
+            throw new KeyNotFoundException($"No animation named '{name}'.");
+
+        state.Pause();
+    }
+
+    /// <summary>
+    /// Sets whether the named animation loops when it reaches its last frame.
+    /// </summary>
+    /// <param name="name">The name of the animation.</param>
+    /// <param name="looping">True to loop; false to stop on the last frame and raise <see cref="AnimationCompleted"/>.</param>
+    public void SetLooping(string name, bool looping)
+    {
+        if (!_animations.TryGetValue(name, out var state))
+            throw new KeyNotFoundException($"No animation named '{name}'.");
+
+        state.IsLooping = looping;
+    }
+
+    /// <summary>
+    /// Gets whether the named animation is currently playing.
+    /// </summary>
+    /// <param name="name">The name of the animation.</param>
+    public bool IsPlaying(string name)
+    {
+        if (!_animations.TryGetValue(name, out var state))
+            throw new KeyNotFoundException($"No animation named '{name}'.");
+
+        return state.IsPlaying;
     }
 
     /// <summary>
@@ -174,8 +269,13 @@ public class AnimationComponent : EntityComponent
     /// </summary>
     public override void Update(GameTime gameTime)
     {
-        foreach (var state in _animations.Values)
+        foreach (var (name, state) in _animations)
+        {
+            int frameBefore = state.CurrentFrame;
             state.Update(gameTime);
+            if (state.CurrentFrame != frameBefore)
+                FrameChanged?.Invoke(this, (name, state.CurrentFrame));
+        }
 
         var current = CurrentAnimationState;
         if (current == null)
@@ -184,6 +284,10 @@ public class AnimationComponent : EntityComponent
         if (Owner != null && Owner.TryGetComponent<SpriteComponent>(out var spriteComponent) && spriteComponent != null)
         {
             var sprite = current.Sprite;
+            if (sprite != null && spriteComponent.Sprite != sprite)
+                spriteComponent.Sprite = sprite;
+            if (_currentAnimation != null && _flips.TryGetValue(_currentAnimation, out var flip))
+                spriteComponent.Effects = flip;
             int frame = current.CurrentFrame;
             if (sprite != null && sprite.FrameCount > 0)
                 frame = MathHelper.Clamp(frame, 0, sprite.FrameCount - 1);

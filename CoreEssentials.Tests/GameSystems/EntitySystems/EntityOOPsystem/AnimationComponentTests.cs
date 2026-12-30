@@ -97,6 +97,132 @@ namespace CoreEssentials.Tests.GameSystems.EntitySystems.EntityOOPsystem
             Assert.Equal(2f, comp.GetAnimation("walk")!.Speed);
         }
 
+        [Fact]
+        public void Play_RestartsFromFirstFrame()
+        {
+            var comp = new AnimationComponent();
+            comp.AddAnimation("walk", CreateWalkSprite());
+            comp.Play("walk");
+            comp.Update(new GameTime(TimeSpan.Zero, TimeSpan.FromMilliseconds(200)));
+            Assert.Equal(1, comp.GetAnimation("walk")!.CurrentFrame);
+
+            comp.Play("walk");
+
+            Assert.Equal(0, comp.GetAnimation("walk")!.CurrentFrame);
+            Assert.True(comp.GetAnimation("walk")!.IsPlaying);
+        }
+
+        [Fact]
+        public void Pause_StopsNamedAnimation()
+        {
+            var comp = new AnimationComponent();
+            comp.AddAnimation("walk", CreateWalkSprite());
+            comp.Play("walk");
+
+            comp.Pause("walk");
+
+            Assert.False(comp.IsPlaying("walk"));
+        }
+
+        [Fact]
+        public void Pause_NullPausesAll()
+        {
+            var comp = new AnimationComponent();
+            comp.AddAnimation("idle", CreateWalkSprite());
+            comp.AddAnimation("walk", CreateWalkSprite());
+            comp.Play("walk");
+            comp.GetAnimation("idle")!.IsPlaying = true;
+
+            comp.Pause();
+
+            Assert.False(comp.IsPlaying("idle"));
+            Assert.False(comp.IsPlaying("walk"));
+        }
+
+        [Fact]
+        public void Pause_MissingName_Throws()
+        {
+            var comp = new AnimationComponent();
+
+            Assert.Throws<KeyNotFoundException>(() => comp.Pause("nope"));
+        }
+
+        [Fact]
+        public void SetLooping_UpdatesAnimationState()
+        {
+            var comp = new AnimationComponent();
+            comp.AddAnimation("walk", CreateWalkSprite());
+
+            comp.SetLooping("walk", false);
+
+            Assert.False(comp.GetAnimation("walk")!.IsLooping);
+        }
+
+        [Fact]
+        public void SetLooping_MissingName_Throws()
+        {
+            var comp = new AnimationComponent();
+
+            Assert.Throws<KeyNotFoundException>(() => comp.SetLooping("nope", true));
+        }
+
+        [Fact]
+        public void IsPlaying_MissingName_Throws()
+        {
+            var comp = new AnimationComponent();
+
+            Assert.Throws<KeyNotFoundException>(() => comp.IsPlaying("nope"));
+        }
+
+        [Fact]
+        public void Update_RaisesFrameChangedWithNameAndFrame()
+        {
+            var comp = new AnimationComponent();
+            comp.AddAnimation("walk", CreateWalkSprite());
+            comp.Play("walk");
+            var seen = new List<(string Name, int Frame)>();
+            comp.FrameChanged += (_, args) => seen.Add(args);
+
+            comp.Update(new GameTime(TimeSpan.Zero, TimeSpan.FromMilliseconds(200)));
+
+            Assert.Equal(new[] { ("walk", 1) }, seen);
+        }
+
+        [Fact]
+        public void Update_RaisesAnimationCompletedForNonLooping()
+        {
+            var comp = new AnimationComponent();
+            comp.AddAnimation("hit", CreateWalkSprite());
+            comp.SetLooping("hit", false);
+            comp.Play("hit");
+            var completed = new List<string>();
+            comp.AnimationCompleted += (_, name) => completed.Add(name);
+
+            // 4 frames at 10fps: 0.4s walks to the last frame and completes.
+            for (int i = 0; i < 4; i++)
+                comp.Update(new GameTime(TimeSpan.Zero, TimeSpan.FromMilliseconds(100)));
+
+            Assert.Equal(new[] { "hit" }, completed);
+            Assert.False(comp.IsPlaying("hit"));
+        }
+
+        [Fact]
+        public void Update_SyncsSpriteIntoSpriteComponent()
+        {
+            var entity = new TestEntity();
+            var otherSprite = CreateWalkSprite();
+            entity.AddComponent(new SpriteComponent(otherSprite));
+            var comp = new AnimationComponent();
+            entity.AddComponent(comp);
+            var walkSprite = CreateWalkSprite();
+            comp.AddAnimation("walk", walkSprite);
+            comp.Play("walk");
+
+            entity.Update(new GameTime(TimeSpan.Zero, TimeSpan.FromMilliseconds(16)));
+
+            Assert.Same(walkSprite, entity.GetComponent<SpriteComponent>()!.Sprite);
+        }
+
         // ===== Frame advance =====
 
         [Fact]
