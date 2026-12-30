@@ -496,6 +496,9 @@ public class DefaultComponentFactory : IComponentFactory
         // AnimationComponent has a parameterless constructor
         Register<Components.BuiltIn.AnimationComponent>("AnimationComponent");
 
+        // TransformAnimationComponent has a parameterless constructor
+        Register<Components.BuiltIn.TransformAnimationComponent>("TransformAnimationComponent");
+
         // RigidbodyComponent requires a type param, use factory function with default Dynamic
         Register("RigidbodyComponent", () => new Components.BuiltIn.RigidbodyComponent());
 

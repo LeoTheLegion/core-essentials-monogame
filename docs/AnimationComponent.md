@@ -47,9 +47,12 @@ Either way, the base `Entity`:
 | Member | Description |
 |--------|-------------|
 | `AddAnimation(name, sprite)` | Registers a named animation backed by a `Sprite`. |
-| `Play(name)` | Plays the named animation and pauses all others. Sets it as the current animation. |
+| `Play(name)` | Plays the named animation **from its first frame** and pauses all others. Sets it as the current animation. |
 | `Stop(name?)` | Stops one animation, or all when `name` is `null`. |
+| `Pause(name?)` | Pauses one animation at its current frame, or all when `name` is `null`. |
+| `SetLooping(name, looping)` | Sets whether the named animation loops at its last frame. |
 | `SetSpeed(name, speed)` | Sets the playback speed multiplier for a named animation. |
+| `IsPlaying(name)` | Whether the named animation is currently playing. |
 | `GetAnimation(name)` | Returns the `AnimationState` for a named animation, or `null`. |
 | `Animations` | The names of all registered animations. |
 | `CurrentAnimation` | The name of the active animation (get/set). |
@@ -57,6 +60,9 @@ Either way, the base `Entity`:
 | `Sprite` | The `Sprite` backing the current animation, or `null`. |
 | `SpriteAsset` | Declarative asset name loaded on attach and registered/played as `AnimationName`. Skipped when an animation is already registered under that name. |
 | `AnimationName` | Name used to register and play the `SpriteAsset` animation (default `walk`). |
+| `AnimationSetAsset` | Declarative `AnimationSetData` asset loaded on attach; registers every animation in the set (with its looping/speed/flip defaults) and plays `AnimationName` if present. Code-registered animations win on name collision. |
+| `AnimationCompleted` | Event raised with the animation name when a non-looping animation reaches its last frame. |
+| `FrameChanged` | Event raised with `(name, frameIndex)` whenever an animation advances to a new frame. |
 
 ### Switching Animations
 
@@ -74,6 +80,93 @@ animation.Play("walk");   // switch to walk (idle is paused)
 ```csharp
 animation.SetSpeed("walk", 2f);   // play the walk animation at 2× speed
 ```
+
+### Pause, Looping, and Events
+
+```csharp
+animation.Pause("walk");          // freeze at the current frame
+animation.SetLooping("hit", false); // one-shot: stop on the last frame
+animation.AnimationCompleted += (_, name) => Console.WriteLine($"{name} finished");
+animation.FrameChanged += (_, args) => Console.WriteLine($"{args.Name} -> frame {args.Frame}");
+```
+
+## Animation Sets
+
+An `AnimationSetData` XML file declares several named animations that share one sprite
+sheet. Each entry points at its own `SpriteData` XML (a `Frames` sequence) and may carry
+playback defaults — `Looping` (default `true`), `Speed` (default `1.0`), and `Flip`
+(`horizontal`, `vertical`, `x`, `y`, comma-separated). Declare it on the component with
+`AnimationSetAsset`; `AnimationName` selects which one starts playing:
+
+```xml
+<AnimationSetData xmlns="https://schemas.coreessentials.monogame/2025/animation">
+  <Animation>
+    <Name>idle</Name>
+    <Sprite>Sprites/character_idle.xml</Sprite>
+  </Animation>
+  <Animation>
+    <Name>walk</Name>
+    <Sprite>Sprites/character_walk.xml</Sprite>
+    <Speed>1.5</Speed>
+  </Animation>
+  <Animation>
+    <Name>hit</Name>
+    <Sprite>Sprites/character_hit.xml</Sprite>
+    <Looping>false</Looping>
+    <Flip>horizontal</Flip>
+  </Animation>
+</AnimationSetData>
+```
+
+```xml
+<Component Type="AnimationComponent">
+  <Properties>
+    <Property Name="AnimationSetAsset" Value="Animations/character.xml" />
+    <Property Name="AnimationName" Value="idle" />
+  </Properties>
+</Component>
+```
+
+While an animation with a `Flip` is current, the component applies it to the sibling
+`SpriteComponent.Effects`. The component also syncs the current animation's `Sprite` into
+the `SpriteComponent` each frame, so the two components never render different assets.
+
+## Transform Animation (Keyframes)
+
+`AnimationComponent` only advances sprite frames. For Unity-style keyframe animation of
+**position, rotation, and scale**, use `TransformAnimationComponent` with a
+`TransformClipData` XML file — a list of keyframes, each with a `Time` and any subset of
+`Position`, `Rotation`, and `Scale`. Between keyframes each channel is linearly
+interpolated; channels a keyframe omits are not animated:
+
+```xml
+<TransformClipData xmlns="https://schemas.coreessentials.monogame/2025/transformclip">
+  <Keyframe>
+    <Time>0</Time>
+    <Position><X>0</X><Y>0</Y></Position>
+    <Scale><X>0.5</X><Y>0.5</Y></Scale>
+  </Keyframe>
+  <Keyframe>
+    <Time>0.2</Time>
+    <Position><X>100</X><Y>50</Y></Position>
+    <Scale><X>1</X><Y>1</Y></Scale>
+  </Keyframe>
+</TransformClipData>
+```
+
+```xml
+<Component Type="TransformAnimationComponent">
+  <Properties>
+    <Property Name="ClipAsset" Value="Animations/pop_in.xml" />
+  </Properties>
+</Component>
+```
+
+In code, build a `TransformClip` from `Keyframe`s and drive it with
+`TransformAnimationComponent.SetClip(...)`, `Play()`, `Pause()`, `Stop()`,
+`SetLooping(bool)`, and `SetSpeed(float)`. A non-looping clip raises `ClipCompleted`.
+The pure sampling math lives in `TransformClip.Sample(time)` and playback state in
+`TransformClipPlayer`, both testable without a graphics device.
 
 ## How It Renders
 
