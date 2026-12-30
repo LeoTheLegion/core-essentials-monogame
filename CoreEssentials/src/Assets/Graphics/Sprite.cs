@@ -186,7 +186,16 @@ public class Sprite : Asset
                     throw new ArgumentOutOfRangeException(nameof(frameIndex), $"Frame index {frameIndex} is out of range (0-{TestFrames.Length - 1})");
 
                 Rectangle sourceRect = TestSpriteSheet.GetFrame(TestFrames[frameIndex]);
-                Vector2 origin = TestSpriteSheet.FrameOrigin;
+                // Sizes are game units for every source type: when the sprite declares a
+                // Size, a frame renders at that size (matching the texture2d path). The
+                // pivot stays proportional, so a declared Size with a center origin still
+                // pivots on the frame's center.
+                Vector2 frameSize = new Vector2(sourceRect.Width, sourceRect.Height);
+                Vector2 frameScale = Vector2.One;
+                if (TestMetaData.Size != null && TestMetaData.Size.Width > 0 && TestMetaData.Size.Height > 0)
+                    frameScale = new Vector2(
+                        TestMetaData.Size.Width / Math.Max(1f, frameSize.X),
+                        TestMetaData.Size.Height / Math.Max(1f, frameSize.Y));
 
                 spriteBatch.Draw(
                     TestSpriteSheet.Texture,
@@ -194,8 +203,8 @@ public class Sprite : Asset
                     sourceRect,
                     color,
                     options.Rotation,
-                    origin,
-                    scale,
+                    TestSpriteSheet.FrameOrigin * frameScale,
+                    scale * frameScale,
                     options.Effects,
                     options.LayerDepth);
                 break;
