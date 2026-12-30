@@ -1,0 +1,33 @@
+<!-- Spin: one full turn on the owner, counter-rotated child resolved by path "arm". -->
+<AnimationClipData xmlns="https://schemas.coreessentials.monogame/2025/animationclip">
+  <Name>demo_spin</Name>
+  <FrameRate>30</FrameRate>
+  <Length>0.9</Length>
+  <WrapMode>Loop</WrapMode>
+  <Track>
+    <Path></Path>
+    <Property>localRotation</Property>
+    <Key>
+      <Time>0</Time>
+      <Value>0</Value>
+      <OutTangentMode>Linear</OutTangentMode>
+    </Key>
+    <Key>
+      <Time>0.9</Time>
+      <Value>6.2831855</Value>
+    </Key>
+  </Track>
+  <Track>
+    <Path>arm</Path>
+    <Property>localRotation</Property>
+    <Key>
+      <Time>0</Time>
+      <Value>0</Value>
+      <OutTangentMode>Linear</OutTangentMode>
+    </Key>
+    <Key>
+      <Time>0.9</Time>
+      <Value>-6.2831855</Value>
+    </Key>
+  </Track>
+</AnimationClipData>

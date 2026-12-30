@@ -185,6 +185,18 @@
 #begin Scenes/HomeScene.xml
 /copy:Scenes/HomeScene.xml
 
+#begin Scenes/AnimatorDemoScene.xml
+/copy:Scenes/AnimatorDemoScene.xml
+
+#begin Animations/demo_idle_clip.xml
+/copy:Animations/demo_idle_clip.xml
+
+#begin Animations/demo_spin_clip.xml
+/copy:Animations/demo_spin_clip.xml
+
+#begin Animations/demo_controller.xml
+/copy:Animations/demo_controller.xml
+
 #begin Audio/song1_sound.xml
 /copy:Audio/song1_sound.xml
 

@@ -1,0 +1,82 @@
+<Scene>
+    <!--
+        AnimatorComponent demo, fully data-driven.
+
+        A parent entity carries an AnimatorComponent bound to Animations/demo_controller.xml
+        (Idle <-> Spin via the "Spinning" bool parameter). Its child entity, resolved by
+        track path "arm", is animated by the same clips. Space toggles the parameter on
+        the parent (AnimatorBoolKeyComponent); M navigates to the SendMessage demo.
+    -->
+    <GameSystems>
+        <System Type="EntitySystem">
+            <Prefabs>
+                <Prefab Name="TextPrefab" Asset="Templates/TextTemplate.xml" />
+            </Prefabs>
+            <Entities>
+                <EntityDefinition Type="CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.GameObjectEntity" Id="demoCharacter">
+                    <Position X="640" Y="360" />
+                    <Tags>
+                        <Tag Name="AnimatorDemo" />
+                    </Tags>
+                    <Components>
+                        <Component Type="SpriteComponent">
+                            <Properties>
+                                <Property Name="Origin" Value="0.5,0.5" />
+                                <Property Name="SpriteAsset" Value="Sprites/character_sprite.xml" />
+                            </Properties>
+                        </Component>
+                        <Component Type="CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.Components.BuiltIn.AnimatorComponent">
+                            <Properties>
+                                <Property Name="ControllerAsset" Value="Animations/demo_controller.xml" />
+                                <Property Name="PlayOnAttach" Value="true" />
+                            </Properties>
+                        </Component>
+                        <Component Type="CoreEssentials.Playground.Components.AnimatorBoolKeyComponent">
+                            <Properties>
+                                <Property Name="TriggerKey" Value="Space" />
+                                <Property Name="ParameterName" Value="Spinning" />
+                            </Properties>
+                        </Component>
+                    </Components>
+                    <Children>
+                        <EntityDefinition Type="CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.GameObjectEntity" Id="arm">
+                            <Position X="40" Y="0" />
+                            <Components>
+                                <Component Type="SpriteComponent">
+                                    <Properties>
+                                        <Property Name="Origin" Value="0.5,0.5" />
+                                        <Property Name="SpriteAsset" Value="Sprites/character_sprite.xml" />
+                                    </Properties>
+                                </Component>
+                            </Components>
+                        </EntityDefinition>
+                    </Children>
+                </EntityDefinition>
+
+                <EntityDefinition Source="TextPrefab" Id="infoText">
+                    <Position X="640" Y="20" />
+                    <Overrides>
+                        <Component Type="CoreEssentials.Playground.Components.TextComponent">
+                            <Property Name="Text" Value="Animator demo: press Space to toggle Idle / Spin | M for SendMessage demo" />
+                            <Property Name="Color" Value="White" />
+                            <Property Name="Alignment" Value="Center" />
+                            <Property Name="IsScreenSpace" Value="true" />
+                        </Component>
+                    </Overrides>
+                </EntityDefinition>
+
+                <EntityDefinition Type="CoreEssentials.GameSystems.EntitySystems.EntityOOPSystem.GameObjectEntity" Id="navSendMessage">
+                    <Position X="0" Y="0" />
+                    <Components>
+                        <Component Type="CoreEssentials.Playground.Components.NavigateOnKeyComponent">
+                            <Properties>
+                                <Property Name="TriggerKey" Value="M" />
+                                <Property Name="TargetSceneAsset" Value="Scenes/SendMessageDemoScene.xml" />
+                            </Properties>
+                        </Component>
+                    </Components>
+                </EntityDefinition>
+            </Entities>
+        </System>
+    </GameSystems>
+</Scene>
