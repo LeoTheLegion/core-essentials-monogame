@@ -18,6 +18,15 @@ public static class GameRandom
     private static Random Random => _random ??= new Random();
 
     /// <summary>
+    /// Re-seeds the calling thread's generator, so the sequence produced after this
+    /// call is deterministic and reproducible: the same seed always yields the same
+    /// values in the same order. Omit it (or seed with a fresh value per run) for
+    /// non-deterministic behavior. Intended for testing and replay.
+    /// </summary>
+    /// <param name="seed">The seed for the generator.</param>
+    public static void Seed(int seed) => _random = new Random(seed);
+
+    /// <summary>
     /// Returns a non-negative random integer.
     /// </summary>
     public static int Next() => Random.Next();

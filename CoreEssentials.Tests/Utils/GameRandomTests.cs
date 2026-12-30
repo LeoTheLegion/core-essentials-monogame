@@ -9,6 +9,42 @@ namespace CoreEssentials.Tests.Utils;
 public class GameRandomTests
 {
     [Fact]
+    public void Seed_SameSeed_ProducesIdenticalSequence()
+    {
+        GameRandom.Seed(42);
+        var first = Enumerable.Range(0, 10).Select(_ => GameRandom.Next(1000)).ToArray();
+
+        GameRandom.Seed(42);
+        var second = Enumerable.Range(0, 10).Select(_ => GameRandom.Next(1000)).ToArray();
+
+        Assert.Equal(first, second);
+    }
+
+    [Fact]
+    public void Seed_DifferentSeeds_ProduceDifferentSequences()
+    {
+        GameRandom.Seed(42);
+        var first = Enumerable.Range(0, 10).Select(_ => GameRandom.Next(100000)).ToArray();
+
+        GameRandom.Seed(43);
+        var second = Enumerable.Range(0, 10).Select(_ => GameRandom.Next(100000)).ToArray();
+
+        Assert.NotEqual(first, second);
+    }
+
+    [Fact]
+    public void Seed_ResetsSequenceMidStream()
+    {
+        GameRandom.Seed(7);
+        var consumed = Enumerable.Range(0, 5).Select(_ => GameRandom.NextFloat()).ToArray();
+
+        GameRandom.Seed(7);
+        var replayed = Enumerable.Range(0, 5).Select(_ => GameRandom.NextFloat()).ToArray();
+
+        Assert.Equal(consumed, replayed);
+    }
+
+    [Fact]
     public void Next_ReturnsNonNegative()
     {
         for (var i = 0; i < 100; i++)
