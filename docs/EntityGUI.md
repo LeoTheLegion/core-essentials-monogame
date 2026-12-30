@@ -94,8 +94,27 @@ button.Clicked += () => SaveState();
 
 ## Panel and Grid
 
-`PanelComponent` draws a `Width`×`Height` background quad or stretched texture at
-the entity's position (children are ordinary child entities drawn on top).
+`PanelComponent` draws a `Width`×`Height` background quad or texture at the
+entity's position (children are ordinary child entities drawn on top). With
+`BackgroundAsset` set and all borders at zero the texture is stretched to fill
+the panel. Set any of `BorderLeft`/`BorderRight`/`BorderTop`/`BorderBottom`
+(texture pixels) to draw it **9-slice** instead: corners stay at natural size,
+edges and center stretch to fill the remaining space — or repeat at natural
+size when `TileEdges` is set (the last tile is clipped). Borders are clamped
+to half the texture size so opposite borders never overlap.
+
+```csharp
+var panel = host.AddComponent(new PanelComponent
+{
+    Width = 400, Height = 200,
+    BackgroundAsset = "Sprites/ui_panel.xml",
+    BorderLeft = 32, BorderRight = 32, BorderTop = 16, BorderBottom = 16,
+    TileEdges = true, // repeat edges/center instead of stretching them
+});
+```
+
+In scene XML the same properties are set as component properties, e.g.
+`<Property Name="BorderLeft" Value="32" />`.
 
 `GridComponent` assigns child entities to rows/columns and positions their
 `LocalPosition` at each cell's top-left on every `Update`:

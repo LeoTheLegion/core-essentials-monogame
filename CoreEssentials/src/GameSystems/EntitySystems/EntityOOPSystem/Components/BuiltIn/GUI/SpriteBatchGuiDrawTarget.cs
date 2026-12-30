@@ -28,6 +28,13 @@ public sealed class SpriteBatchGuiDrawTarget : IGuiDrawTarget
             tint);
 
     /// <inheritdoc />
+    public void DrawTextureRegion(Texture2D texture, Rectangle source, Vector2 position, Vector2 size, Color tint)
+        => _spriteBatch.Draw(texture,
+            new Rectangle((int)position.X, (int)position.Y, (int)size.X, (int)size.Y),
+            source,
+            tint);
+
+    /// <inheritdoc />
     public void DrawString(SpriteFont font, string text, Vector2 position, Color color, float rotation, Vector2 origin, Vector2 scale)
         => _spriteBatch.DrawString(font, text, position, color, rotation, origin, scale, SpriteEffects.None, 0f);
 

@@ -17,6 +17,13 @@ public interface IGuiDrawTarget
     /// <summary>Draws a texture stretched to fill the given rectangle, tinted.</summary>
     void DrawTexture(Texture2D texture, Vector2 position, Vector2 size, Color tint);
 
+    /// <summary>
+    /// Draws a sub-rectangle of <paramref name="texture"/> stretched to fill the given
+    /// rectangle, tinted. Used by 9-slice panels to draw corners, edges and center
+    /// independently so corner art is not distorted when the panel is resized.
+    /// </summary>
+    void DrawTextureRegion(Texture2D texture, Rectangle source, Vector2 position, Vector2 size, Color tint);
+
     /// <summary>Draws <paramref name="text"/> with <paramref name="font"/> at <paramref name="position"/>.</summary>
     void DrawString(SpriteFont font, string text, Vector2 position, Color color, float rotation, Vector2 origin, Vector2 scale);
 
