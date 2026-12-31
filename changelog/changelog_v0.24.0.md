@@ -12,6 +12,7 @@ Pixels Per Unit sprite scaling. Changes since `v0.23.2`.
 - **Keyframe transform animation.** `TransformClip` (sorted keyframes of position/rotation/scale, linear interpolation, per-channel hold), `TransformClipPlayer` (looping, speed, pause/stop, `ClipCompleted`), `TransformClipAsset` (`TransformClipData` XML), and `TransformAnimationComponent` (drives the owning entity's local transform; `ClipAsset` declarative loading). Registered with the `EntitySerializer` as `"TransformAnimationComponent"`.
 - **Animation sets.** `AnimationSetAsset` (`AnimationSetData` XML) declares several named animations sharing one sprite sheet, each with looping/speed/flip defaults. `AnimationComponent.AnimationSetAsset` loads a set on attach and plays `AnimationName` if present.
 - **Tests** `TransformClipTests`, `TransformAnimationComponentTests`, `AnimationXmlTests` — sampling, playback, component application, and XML parsing.
+- **XML asset inheritance.** Any XML asset (prefab, sprite, particle effect, animation set, …) can declare a root `Base` attribute naming a same-type base asset, resolved relative to the inheriting asset's directory. The base is merged at load time via `XMLAsset`: derived attributes and leaf elements win, containers merge recursively, and repeated children (`<Property>`, `<Component>`) match by `Name`/`Type`. Chains inherit transitively; a mismatched root type, an inheritance cycle, or a base path escaping `Content/` throws at load time.
 
 ## Changed
 
