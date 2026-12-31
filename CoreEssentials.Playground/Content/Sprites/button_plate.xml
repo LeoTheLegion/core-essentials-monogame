@@ -2,10 +2,7 @@
 <SpriteData xmlns="https://schemas.coreessentials.monogame/2025/sprite">
   <SourceType>texture2d</SourceType>
   <Source>Sprites/ButtonPlate</Source>
-  <Size>
-    <Width>160</Width>
-    <Height>56</Height>
-  </Size>
+  <PixelsPerUnit>1</PixelsPerUnit>
   <Origin>
     <X>80</X>
     <Y>28</Y>

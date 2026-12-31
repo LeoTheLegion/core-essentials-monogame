@@ -17,20 +17,20 @@ namespace CoreEssentials.Tests
         }
 
         [Fact]
-        public void GetSize_ReturnsSizeFromMetaData()
+        public void GetSize_ReturnsTexturePixelsDividedByPixelsPerUnit()
         {
-            var asset = new Sprite("sprite.xml");
-            // Simulate loaded metadata
-            var metaType = asset.GetType().GetNestedType("SpriteMeta", BindingFlags.NonPublic)!;
-            var meta = Activator.CreateInstance(metaType);
-            metaType.GetProperty("SourceType")!.SetValue(meta, "texture2d");
-            var sizeType = metaType.GetProperty("Size")!.PropertyType;
-            var size = Activator.CreateInstance(sizeType);
-            sizeType.GetProperty("Width")!.SetValue(size, 10f);
-            sizeType.GetProperty("Height")!.SetValue(size, 20f);
-            metaType.GetProperty("Size")!.SetValue(meta, size);
-            asset.GetType().GetProperty("TestMetaData", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(asset, meta);
+            var asset = new Sprite("sprite.xml")
+            {
+                TestMetaData = new Sprite.SpriteMeta
+                {
+                    SourceType = "texture2d",
+                    PixelsPerUnit = 2f
+                },
+                TestTexture = new SizedTexture2DAsset("tex", 20, 40)
+            };
+
             var result = asset.GetSize();
+
             Assert.Equal(10f, result.X);
             Assert.Equal(20f, result.Y);
         }
@@ -95,6 +95,22 @@ namespace CoreEssentials.Tests
         }
     }
     
+    /// <summary>Texture2DAsset double reporting fixed pixel dimensions without a device.</summary>
+    public sealed class SizedTexture2DAsset : Texture2DAsset
+    {
+        private readonly int _width;
+        private readonly int _height;
+
+        public SizedTexture2DAsset(string name, int width, int height) : base(name)
+        {
+            _width = width;
+            _height = height;
+        }
+
+        public override int Width => _width;
+        public override int Height => _height;
+    }
+
     // A very simple mock that just passes is-null checks and doesn't try to create a Texture2D
     public class MockSimpleTexture2DAsset : Texture2DAsset
     {

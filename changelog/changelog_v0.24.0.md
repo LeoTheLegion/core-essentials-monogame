@@ -1,7 +1,8 @@
 # Changelog: v0.24.0
 
-Minor release adding Unity-style 9-slice scaling to `PanelComponent` and animation
-features: keyframe transform animation and multi-animation sets. Changes since `v0.23.2`.
+Minor release adding Unity-style 9-slice scaling to `PanelComponent`, animation
+features: keyframe transform animation and multi-animation sets, and Unity-style
+Pixels Per Unit sprite scaling. Changes since `v0.23.2`.
 
 ## Added
 
@@ -18,3 +19,4 @@ features: keyframe transform animation and multi-animation sets. Changes since `
 - **`AnimationComponent.Play`** now restarts the animation from its first frame instead of resuming mid-animation.
 - **`AnimationComponent`** gained `Pause(name?)`, `SetLooping(name, looping)`, `IsPlaying(name)`, and `AnimationCompleted` / `FrameChanged` events forwarded from `AnimationState`.
 - **`AnimationComponent.Update`** syncs the current animation's `Sprite` into the sibling `SpriteComponent` and applies per-animation flip from animation sets, so the two components can no longer render different assets.
+- **Sprite scaling: `<Size>` replaced by `PixelsPerUnit`.** `SpriteData` XML no longer takes a `<Size>` block; world size is source pixels divided by `<PixelsPerUnit>` (Unity-style PPU, defaulting to 1 — native pixels are game units — when omitted or `<= 0`). `<Origin>` is now authored in source-pixel coordinates rather than draw-size coordinates. `Sprite.GetSize()` and `Sprite.GetOrigin()` return game units for both `texture2d` and spritesheet sources, and `texture2d` `GetSize()` now requires a loaded texture (the texture is the only pixel source). `Texture2DAsset.Width`/`Height` are now `virtual` so tests can report pixel dimensions without a graphics device. Existing sprite XMLs must migrate from `<Size>` to `<PixelsPerUnit>` (PPU = texture pixels / old draw size) and convert origins to source pixels.

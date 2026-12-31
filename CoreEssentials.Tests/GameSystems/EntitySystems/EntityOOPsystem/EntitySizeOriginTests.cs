@@ -50,8 +50,10 @@ namespace CoreEssentials.Tests.GameSystems.EntitySystems.EntityOOPsystem
                 TestMetaData = new Sprite.SpriteMeta
                 {
                     SourceType = "texture2d",
-                    Size = new Sprite.Size { Width = 10f, Height = 20f }
-                }
+                    PixelsPerUnit = 2f
+                },
+                // 20x40 px at PPU 2 -> game-unit size 10x20.
+                TestTexture = new SizedTexture2DAsset("tex", 20, 40)
             };
             var entity = new TestEntity();
             entity.AddComponent(new SpriteComponent(sprite));
@@ -68,8 +70,10 @@ namespace CoreEssentials.Tests.GameSystems.EntitySystems.EntityOOPsystem
                 TestMetaData = new Sprite.SpriteMeta
                 {
                     SourceType = "texture2d",
-                    Size = new Sprite.Size { Width = 16f, Height = 8f }
-                }
+                    PixelsPerUnit = 2f
+                },
+                // 32x16 px at PPU 2 -> game-unit size 16x8.
+                TestTexture = new SizedTexture2DAsset("tex", 32, 16)
             };
             var entity = new TestEntity();
             entity.AddComponent(new SpriteComponent(sprite));
@@ -104,7 +108,9 @@ namespace CoreEssentials.Tests.GameSystems.EntitySystems.EntityOOPsystem
                 TestMetaData = new Sprite.SpriteMeta
                 {
                     SourceType = "texture2d",
-                    Origin = new Sprite.Origin { X = 3f, Y = 4f }
+                    PixelsPerUnit = 10f,
+                    // 30x40 source pixels at PPU 10 -> game-unit origin 3x4.
+                    Origin = new Sprite.Origin { X = 30f, Y = 40f }
                 }
             };
             var entity = new TestEntity();
@@ -181,5 +187,20 @@ namespace CoreEssentials.Tests.GameSystems.EntitySystems.EntityOOPsystem
         }
 
         private sealed class PlainComponent : EntityComponent { }
+
+        private sealed class SizedTexture2DAsset : Texture2DAsset
+        {
+            private readonly int _width;
+            private readonly int _height;
+
+            public SizedTexture2DAsset(string name, int width, int height) : base(name)
+            {
+                _width = width;
+                _height = height;
+            }
+
+            public override int Width => _width;
+            public override int Height => _height;
+        }
     }
 }

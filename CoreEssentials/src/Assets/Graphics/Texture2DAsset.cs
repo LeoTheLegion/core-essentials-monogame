@@ -16,11 +16,11 @@ public class Texture2DAsset : Asset
     /// <summary>
     /// Gets the width of the loaded Texture2D.
     /// </summary>
-    public int Width => _texture2D?.Width ?? 0;
+    public virtual int Width => _texture2D?.Width ?? 0;
     /// <summary>
     /// Gets the height of the loaded Texture2D.
     /// </summary>
-    public int Height => _texture2D?.Height ?? 0;
+    public virtual int Height => _texture2D?.Height ?? 0;
     /// <summary>
     /// Initializes a new instance of the Texture2DAsset class.
     /// </summary>

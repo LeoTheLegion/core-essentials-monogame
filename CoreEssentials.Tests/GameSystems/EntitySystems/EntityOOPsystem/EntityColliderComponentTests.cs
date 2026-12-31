@@ -481,13 +481,32 @@ public class ColliderComponentTests : IDisposable
 
     private static Sprite CreateTextureSprite(int width, int height)
     {
-        var sprite = new Sprite("auto.xml");
-        sprite.TestMetaData = new Sprite.SpriteMeta
+        // width/height are the game-unit size; encode them as twice the pixels at PPU 2.
+        var sprite = new Sprite("auto.xml")
         {
-            SourceType = "texture2d",
-            Size = new Sprite.Size { Width = width, Height = height }
+            TestMetaData = new Sprite.SpriteMeta
+            {
+                SourceType = "texture2d",
+                PixelsPerUnit = 2f
+            },
+            TestTexture = new SizedTexture2DAsset("tex", width * 2, height * 2)
         };
         return sprite;
+    }
+
+    private sealed class SizedTexture2DAsset : Texture2DAsset
+    {
+        private readonly int _width;
+        private readonly int _height;
+
+        public SizedTexture2DAsset(string name, int width, int height) : base(name)
+        {
+            _width = width;
+            _height = height;
+        }
+
+        public override int Width => _width;
+        public override int Height => _height;
     }
 
     [Fact]

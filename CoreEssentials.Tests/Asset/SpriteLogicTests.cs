@@ -22,15 +22,16 @@ namespace CoreEssentials.Tests.Asset
         }
 
         [Fact]
-        public void GetSize_Texture2D_ReturnsMetaDataSize()
+        public void GetSize_Texture2D_DividesTexturePixelsByPixelsPerUnit()
         {
             var sprite = new Sprite("sprite.xml")
             {
                 TestMetaData = new Sprite.SpriteMeta
                 {
                     SourceType = "texture2d",
-                    Size = new Sprite.Size { Width = 12f, Height = 34f }
-                }
+                    PixelsPerUnit = 10f
+                },
+                TestTexture = new SizedTexture2DAsset("tex", 120, 340)
             };
 
             var size = sprite.GetSize();
@@ -40,14 +41,30 @@ namespace CoreEssentials.Tests.Asset
         }
 
         [Fact]
-        public void GetSize_Texture2D_NullSize_Throws()
+        public void GetSize_Texture2D_WithoutTexture_Throws()
         {
             var sprite = new Sprite("sprite.xml")
             {
-                TestMetaData = new Sprite.SpriteMeta { SourceType = "texture2d", Size = null }
+                TestMetaData = new Sprite.SpriteMeta { SourceType = "texture2d" }
             };
 
             Assert.Throws<InvalidOperationException>(() => sprite.GetSize());
+        }
+
+        [Fact]
+        public void GetSize_Texture2D_InvalidPixelsPerUnit_FallsBackToNativePixels()
+        {
+            var sprite = new Sprite("sprite.xml")
+            {
+                TestMetaData = new Sprite.SpriteMeta
+                {
+                    SourceType = "texture2d",
+                    PixelsPerUnit = 0f
+                },
+                TestTexture = new SizedTexture2DAsset("tex", 16, 24)
+            };
+
+            Assert.Equal(new Vector2(16, 24), sprite.GetSize());
         }
 
         [Fact]
@@ -70,14 +87,15 @@ namespace CoreEssentials.Tests.Asset
         }
 
         [Fact]
-        public void GetOrigin_Texture2D_ReturnsMetaDataOrigin()
+        public void GetOrigin_Texture2D_DividesPixelOriginByPixelsPerUnit()
         {
             var sprite = new Sprite("sprite.xml")
             {
                 TestMetaData = new Sprite.SpriteMeta
                 {
                     SourceType = "texture2d",
-                    Origin = new Sprite.Origin { X = 5f, Y = 7f }
+                    PixelsPerUnit = 10f,
+                    Origin = new Sprite.Origin { X = 50f, Y = 70f }
                 }
             };
 
@@ -290,6 +308,20 @@ namespace CoreEssentials.Tests.Asset
         }
 
         [Fact]
+        public void GetSize_SpriteSheet_DividesFramePixelsByPixelsPerUnit()
+        {
+            var sprite = new Sprite("sprite.xml")
+            {
+                TestMetaData = new Sprite.SpriteMeta { SourceType = "spritesheet", PixelsPerUnit = 2f },
+                TestSpriteSheet = new SpriteSheet("sheet.xml")
+            };
+            typeof(SpriteSheet).GetField("_frames", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+                .SetValue(sprite.TestSpriteSheet, new[] { new Rectangle(0, 0, 16, 24) });
+
+            Assert.Equal(new Vector2(8, 12), sprite.GetSize());
+        }
+
+        [Fact]
         public void GetOrigin_SpriteSheetWithSheet_ReturnsFrameOrigin()
         {
             var sprite = new Sprite("sprite.xml")
@@ -308,6 +340,27 @@ namespace CoreEssentials.Tests.Asset
                 .SetValue(sprite.TestSpriteSheet, meta);
 
             Assert.Equal(new Vector2(3, 4), sprite.GetOrigin());
+        }
+
+        [Fact]
+        public void GetOrigin_SpriteSheet_DividesFrameOriginByPixelsPerUnit()
+        {
+            var sprite = new Sprite("sprite.xml")
+            {
+                TestMetaData = new Sprite.SpriteMeta { SourceType = "spritesheet", PixelsPerUnit = 2f },
+                TestSpriteSheet = new SpriteSheet("sheet.xml")
+            };
+            var metaType = typeof(SpriteSheet).GetNestedType("SpriteSheetMetadata", System.Reflection.BindingFlags.NonPublic)!;
+            var meta = Activator.CreateInstance(metaType);
+            var originType = typeof(SpriteSheet).GetNestedType("Origin", System.Reflection.BindingFlags.NonPublic)!;
+            var origin = Activator.CreateInstance(originType);
+            originType.GetProperty("X")!.SetValue(origin, 4f);
+            originType.GetProperty("Y")!.SetValue(origin, 6f);
+            metaType.GetProperty("Origin")!.SetValue(meta, origin);
+            typeof(SpriteSheet).GetField("_metaData", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+                .SetValue(sprite.TestSpriteSheet, meta);
+
+            Assert.Equal(new Vector2(2, 3), sprite.GetOrigin());
         }
 
         [Fact]
@@ -341,6 +394,22 @@ namespace CoreEssentials.Tests.Asset
 
         // Number of decimal places to ignore when comparing computed frame-rate floats.
         private const int FrameRatePrecision = 5;
+
+        /// <summary>Texture2DAsset double reporting fixed pixel dimensions without a device.</summary>
+        private sealed class SizedTexture2DAsset : Texture2DAsset
+        {
+            private readonly int _width;
+            private readonly int _height;
+
+            public SizedTexture2DAsset(string name, int width, int height) : base(name)
+            {
+                _width = width;
+                _height = height;
+            }
+
+            public override int Width => _width;
+            public override int Height => _height;
+        }
 
         [Fact]
         public void Texture_SpritesheetSprite_ReturnsSheetTextureAsset()

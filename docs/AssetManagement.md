@@ -240,10 +240,7 @@ CoreEssentials uses XML files for defining complex assets:
 <SpriteData xmlns="https://schemas.coreessentials.monogame/2025/sprite">
   <SourceType>spritesheet</SourceType>
   <Source>character_sheet.xml</Source>
-  <Size>
-    <Width>192</Width>
-    <Height>256</Height>
-  </Size>
+  <PixelsPerUnit>1</PixelsPerUnit>
   <Frame>0</Frame>
 </SpriteData>
 ```
@@ -255,10 +252,7 @@ CoreEssentials uses XML files for defining complex assets:
 <SpriteData xmlns="https://schemas.coreessentials.monogame/2025/sprite">
   <SourceType>spritesheet</SourceType>
   <Source>character_sheet.xml</Source>
-  <Size>
-    <Width>192</Width>
-    <Height>256</Height>
-  </Size>
+  <PixelsPerUnit>1</PixelsPerUnit>
   <Frames>36,37,38,39,40,41,42,43</Frames>
   <FrameRate>11</FrameRate>
 </SpriteData>

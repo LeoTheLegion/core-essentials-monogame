@@ -85,14 +85,15 @@ namespace CoreEssentials.Tests.Asset
         // ===== GetSize =====
 
         [Fact]
-        public void GetSize_Texture2D_ReturnsMetadataSize()
+        public void GetSize_Texture2D_DividesTexturePixelsByPixelsPerUnit()
         {
             var sprite = new Sprite("t.xml");
             sprite.TestMetaData = new Sprite.SpriteMeta
             {
                 SourceType = "texture2d",
-                Size = new Sprite.Size { Width = 64, Height = 64 }
+                PixelsPerUnit = 2f
             };
+            sprite.TestTexture = new SizedTexture2DAsset("tex", 128, 128);
 
             Assert.Equal(new Vector2(64, 64), sprite.GetSize());
         }
@@ -105,6 +106,16 @@ namespace CoreEssentials.Tests.Asset
             sprite.TestSpriteSheet = new FakeSpriteSheet();
 
             Assert.Equal(new Vector2(32, 32), sprite.GetSize());
+        }
+
+        [Fact]
+        public void GetSize_SpriteSheet_DividesFrameSizeByPixelsPerUnit()
+        {
+            var sprite = new Sprite("s.xml");
+            sprite.TestMetaData = new Sprite.SpriteMeta { SourceType = "spritesheet", PixelsPerUnit = 2f };
+            sprite.TestSpriteSheet = new FakeSpriteSheet();
+
+            Assert.Equal(new Vector2(16, 16), sprite.GetSize());
         }
 
         [Fact]
@@ -139,6 +150,22 @@ namespace CoreEssentials.Tests.Asset
         }
 
         // ===== Fake helpers =====
+
+        /// <summary>Texture2DAsset double reporting fixed pixel dimensions without a device.</summary>
+        private sealed class SizedTexture2DAsset : Texture2DAsset
+        {
+            private readonly int _width;
+            private readonly int _height;
+
+            public SizedTexture2DAsset(string name, int width, int height) : base(name)
+            {
+                _width = width;
+                _height = height;
+            }
+
+            public override int Width => _width;
+            public override int Height => _height;
+        }
 
         /// <summary>A SpriteSheet that reports fixed frame geometry without a texture.</summary>
         private class FakeSpriteSheet : SpriteSheet
