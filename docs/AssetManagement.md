@@ -215,6 +215,31 @@ CoreEssentials uses XML files for defining complex assets:
 > namespaces (`sprite`, `spritesheet`, `audio`). Legacy `http://schemas.coreessentials.monogame/2025/...`
 > documents still load (both are accepted), but new content should use `https://`.
 
+### XML Asset Inheritance
+
+Any XML asset can declare a root `Base` attribute pointing at a same-type base asset (the
+same root element). The base is resolved relative to the inheriting asset's directory and
+merged at load time, so chains (child → parent → grandparent) inherit transitively:
+
+```xml
+<!-- Particles/target_shatter_green.xml -->
+<ParticleEffectData Base="target_shatter.xml" xmlns="https://schemas.coreessentials.monogame/2025/particleeffect">
+  <StartColor>200,255,170</StartColor>
+  <MidColor>130,255,80,200</MidColor>
+  <EndColor>50,180,40,160</EndColor>
+</ParticleEffectData>
+```
+
+Merge rules (derived wins, base order preserved):
+
+- Root attributes override; child leaf elements (e.g. `<Gravity>`) replace a base leaf of the same name.
+- Containers present on both sides merge recursively, element by element.
+- Repeated children (prefab `<Property>`, `<Component>`) match by their `Name`/`Type` attribute, so one value can be overridden without restating siblings.
+- New elements append at the end.
+
+A base with a different root element, an inheritance cycle, or a path escaping `Content/`
+throws at load time. Assets without `Base` load exactly as written.
+
 ### Sprite Sheet XML
 
 ```xml
