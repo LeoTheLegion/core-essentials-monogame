@@ -81,16 +81,14 @@ public class Sprite : Asset
                     "http://schemas.coreessentials.monogame/2025/sprite") as SpriteDataXml
                 ?? throw new InvalidOperationException("Failed to deserialize sprite metadata.");
 
-            // Convert XML data to SpriteMeta format
+            // Convert XML data to SpriteMeta format. PixelsPerUnit maps source pixels to
+            // game units (world size = source pixels / PixelsPerUnit); omitted or <= 0
+            // falls back to 1, so native pixels are game units.
             TestMetaData = new SpriteMeta
             {
                 SourceType = xmlData.SourceType,
                 Source = xmlData.Source,
-                Size = new Size
-                {
-                    Width = xmlData.Size?.Width ?? 0,
-                    Height = xmlData.Size?.Height ?? 0
-                },
+                PixelsPerUnit = xmlData.PixelsPerUnit is float ppu && ppu > 0f ? ppu : 1f,
                 Origin = xmlData.Origin != null ? new Origin
                 {
                     X = xmlData.Origin.X,
@@ -186,16 +184,10 @@ public class Sprite : Asset
                     throw new ArgumentOutOfRangeException(nameof(frameIndex), $"Frame index {frameIndex} is out of range (0-{TestFrames.Length - 1})");
 
                 Rectangle sourceRect = TestSpriteSheet.GetFrame(TestFrames[frameIndex]);
-                // Sizes are game units for every source type: when the sprite declares a
-                // Size, a frame renders at that size (matching the texture2d path). The
-                // pivot stays proportional, so a declared Size with a center origin still
-                // pivots on the frame's center.
-                Vector2 frameSize = new Vector2(sourceRect.Width, sourceRect.Height);
-                Vector2 frameScale = Vector2.One;
-                if (TestMetaData.Size != null && TestMetaData.Size.Width > 0 && TestMetaData.Size.Height > 0)
-                    frameScale = new Vector2(
-                        TestMetaData.Size.Width / Math.Max(1f, frameSize.X),
-                        TestMetaData.Size.Height / Math.Max(1f, frameSize.Y));
+                // Game-unit geometry is source pixels divided by PixelsPerUnit. The
+                // SpriteBatch origin is in source-pixel coordinates, so the sheet's
+                // FrameOrigin is passed unchanged and PPU only scales the draw.
+                float pixelsPerUnit = EffectivePixelsPerUnit;
 
                 spriteBatch.Draw(
                     TestSpriteSheet.Texture,
@@ -203,8 +195,8 @@ public class Sprite : Asset
                     sourceRect,
                     color,
                     options.Rotation,
-                    TestSpriteSheet.FrameOrigin * frameScale,
-                    scale * frameScale,
+                    TestSpriteSheet.FrameOrigin,
+                    scale / pixelsPerUnit,
                     options.Effects,
                     options.LayerDepth);
                 break;
@@ -222,22 +214,15 @@ public class Sprite : Asset
     {
         if (TestTexture == null)
             throw new InvalidOperationException("Texture2D is null");
-        if (TestMetaData!.Size == null)
-            throw new InvalidOperationException("Sprite metadata size is null");
+        if (TestMetaData == null)
+            throw new InvalidOperationException(MetadataNotLoadedMessage);
 
-        Vector2 textureScale = new Vector2(TestMetaData.Size.Width / TestTexture.Width,
-                              TestMetaData.Size.Height / TestTexture.Height);
-        textureScale *= scale;
-
-        if (TestMetaData.Origin == null)
-            throw new InvalidOperationException("Sprite metadata origin is null");
-        float xFactor = TestMetaData.Origin.X / TestMetaData.Size.Width;
-        float yFactor = TestMetaData.Origin.Y / TestMetaData.Size.Height;
-
-        Vector2 textureOrigin = new Vector2(
-            TestTexture.Width * xFactor,
-            TestTexture.Height * yFactor
-        );
+        // Game-unit geometry is source pixels divided by PixelsPerUnit. Origin is
+        // authored in source-pixel coordinates, so it is passed unchanged; the scale
+        // converts it (and the whole texture) to game units.
+        Vector2 textureOrigin = TestMetaData.Origin is { } origin
+            ? new Vector2(origin.X, origin.Y)
+            : Vector2.Zero;
 
         spriteBatch.Draw(TestTexture.Texture,
             position,
@@ -245,15 +230,17 @@ public class Sprite : Asset
             color,
             rotation,
             textureOrigin,
-            textureScale,
+            scale / EffectivePixelsPerUnit,
             effects,
             layerDepth);
     }
 
     /// <summary>
-    /// Gets the size of a single frame of the sprite.
+    /// Gets the size of a single frame of the sprite in game units: source pixels
+    /// divided by <see cref="SpriteMeta.PixelsPerUnit"/> (Unity-style PPU).
     /// </summary>
-    /// <returns>A Vector2 containing the width and height of the sprite in pixels.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when metadata is not loaded
+    /// or a <c>texture2d</c> sprite has no texture loaded yet.</exception>
     public virtual Vector2 GetSize()
     {
         if (TestMetaData == null)
@@ -262,21 +249,22 @@ public class Sprite : Asset
         }
         if (TestMetaData.SourceType == SourceTypeSpriteSheet && TestSpriteSheet != null)
         {
-            return TestSpriteSheet.GetFrameSize();
+            return TestSpriteSheet.GetFrameSize() / EffectivePixelsPerUnit;
         }
-        if (TestMetaData.Size == null)
+        if (TestTexture == null)
         {
-            throw new InvalidOperationException("Sprite metadata size is null");
+            throw new InvalidOperationException("Texture2D is null");
         }
-        return new Vector2(TestMetaData.Size.Width, TestMetaData.Size.Height);
+        return new Vector2(TestTexture.Width, TestTexture.Height) / EffectivePixelsPerUnit;
     }
 
     /// <summary>
-    /// Gets the pixel origin (pivot) of a single frame of this sprite.
+    /// Gets the origin (pivot) of a single frame of this sprite in game units
+    /// (source-pixel origin divided by <see cref="SpriteMeta.PixelsPerUnit"/>).
     /// This is the point that is placed at the draw position, so the top-left corner of the
     /// rendered sprite sits at <c>position - origin * scale</c>.
     /// </summary>
-    /// <returns>A Vector2 containing the origin in pixels, or <see cref="Vector2.Zero"/> when no origin is defined.</returns>
+    /// <returns>A Vector2 containing the origin in game units, or <see cref="Vector2.Zero"/> when no origin is defined.</returns>
     public virtual Vector2 GetOrigin()
     {
         if (TestMetaData == null)
@@ -285,14 +273,21 @@ public class Sprite : Asset
         }
         if (TestMetaData.SourceType == SourceTypeSpriteSheet && TestSpriteSheet != null)
         {
-            return TestSpriteSheet.FrameOrigin;
+            return TestSpriteSheet.FrameOrigin / EffectivePixelsPerUnit;
         }
         if (TestMetaData.Origin == null)
         {
             return Vector2.Zero;
         }
-        return new Vector2(TestMetaData.Origin.X, TestMetaData.Origin.Y);
+        return new Vector2(TestMetaData.Origin.X, TestMetaData.Origin.Y) / EffectivePixelsPerUnit;
     }
+
+    /// <summary>
+    /// PixelsPerUnit from the loaded metadata, guarded so test-seeded metadata that
+    /// predates PPU (or an invalid value) behaves as 1 instead of dividing by zero.
+    /// </summary>
+    private float EffectivePixelsPerUnit =>
+        TestMetaData is { PixelsPerUnit: float ppu } && ppu > 0f ? ppu : 1f;
 
     /// <summary>
     /// Loads the sprite asset, including its metadata and associated texture or sprite sheet.
@@ -418,16 +413,8 @@ public class Sprite : Asset
     internal void TestBuildFrameSequence() => BuildFrameSequence();
 
     /// <summary>
-    /// Represents the size dimensions of a sprite.
-    /// </summary>
-    internal class Size
-    {
-        public float Width { get; set; }
-        public float Height { get; set; }
-    }
-
-    /// <summary>
-    /// Represents the origin point of a sprite (the pivot point for rotation and positioning).
+    /// Represents the origin point of a sprite (the pivot point for rotation and positioning),
+    /// in source-pixel coordinates.
     /// </summary>
     internal class Origin
     {
@@ -442,7 +429,10 @@ public class Sprite : Asset
     {
         public string? SourceType { get; set; }
         public string? Source { get; set; }
-        public Size? Size { get; set; }
+
+        /// <summary>Source pixels per game unit. World size = source pixels / PixelsPerUnit.</summary>
+        public float PixelsPerUnit { get; set; } = 1f;
+
         public Origin? Origin { get; set; }
         public string? Frames { get; set; }
         public string? FrameRate { get; set; }
@@ -462,10 +452,14 @@ public class Sprite : Asset
         /// <summary>The source asset name (a texture for texture2d, a sprite sheet for spritesheet).</summary>
         public string? Source { get; set; }
 
-        /// <summary>The size of the sprite (required for texture2d; informational for spritesheet).</summary>
-        public SizeXml? Size { get; set; }
+        /// <summary>
+        /// Source pixels per game unit (Unity-style PPU). World size = source pixels /
+        /// PixelsPerUnit. Omitted or &lt;= 0 falls back to 1 (native pixels are game units).
+        /// </summary>
+        [XmlElement(IsNullable = true)]
+        public float? PixelsPerUnit { get; set; }
 
-        /// <summary>The origin of the sprite (required for texture2d).</summary>
+        /// <summary>The origin (pivot) of the sprite, in source-pixel coordinates.</summary>
         [XmlElement(IsNullable = true)]
         public OriginXml? Origin { get; set; }
 
@@ -479,17 +473,7 @@ public class Sprite : Asset
         [XmlElement(IsNullable = true)]
         public int? Frame { get; set; }
 
-        /// <summary>XML serializable class for size data.</summary>
-        public class SizeXml
-        {
-            /// <summary>Gets or sets the width in pixels.</summary>
-            public float Width { get; set; }
-
-            /// <summary>Gets or sets the height in pixels.</summary>
-            public float Height { get; set; }
-        }
-
-        /// <summary>XML serializable class for origin data.</summary>
+        /// <summary>XML serializable class for origin data (source-pixel coordinates).</summary>
         public class OriginXml
         {
             /// <summary>Gets or sets the X coordinate of the origin.</summary>

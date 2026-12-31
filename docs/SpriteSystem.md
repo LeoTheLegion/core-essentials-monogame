@@ -79,10 +79,7 @@ A `Sprite` is defined by a `SpriteData` XML document that supports **both** sour
 <SpriteData xmlns="https://schemas.coreessentials.monogame/2025/sprite">
   <SourceType>spritesheet</SourceType>
   <Source>character_sheet.xml</Source>
-  <Size>
-    <Width>192</Width>
-    <Height>256</Height>
-  </Size>
+  <PixelsPerUnit>1</PixelsPerUnit>
   <Frames>36,37,38,39,40,41,42,43</Frames>
   <FrameRate>11</FrameRate>
 </SpriteData>
@@ -92,8 +89,8 @@ A `Sprite` is defined by a `SpriteData` XML document that supports **both** sour
 |---------|----------|-------------|
 | `SourceType` | Yes | `texture2d` or `spritesheet`. |
 | `Source` | Yes | Asset name — a texture for `texture2d`, a sprite sheet for `spritesheet`. |
-| `Size` | `texture2d` | Frame size in pixels (required for `texture2d`; informational for `spritesheet`). |
-| `Origin` | `texture2d` | Pivot point in pixels for rotation/positioning (required for `texture2d`). |
+| `PixelsPerUnit` | No | Source pixels per game unit (Unity-style PPU). World size = source pixels ÷ `PixelsPerUnit`. Default `1` (native pixels are game units). |
+| `Origin` | No | Pivot point in **source-pixel** coordinates for rotation/positioning. Drawn geometry reports the origin divided by `PixelsPerUnit`. |
 | `Frames` | No | Comma-separated sprite-sheet frame indices. Defaults to the single `Frame`, then to `0`. |
 | `FrameRate` | No | Frames per second (default 10). |
 | `Frame` | No | Single frame to use when no `Frames` list is provided. |
@@ -105,16 +102,18 @@ A static `texture2d` sprite:
 <SpriteData xmlns="https://schemas.coreessentials.monogame/2025/sprite">
   <SourceType>texture2d</SourceType>
   <Source>ball</Source>
-  <Size>
-    <Width>64</Width>
-    <Height>64</Height>
-  </Size>
+  <PixelsPerUnit>18.75</PixelsPerUnit>
   <Origin>
-    <X>32</X>
-    <Y>32</Y>
+    <X>600</X>
+    <Y>600</Y>
   </Origin>
 </SpriteData>
 ```
+
+The example above shows a 1200×1200 texture rendered at 64×64 game units
+(1200 ÷ 18.75), pivoting on its pixel center. There is no separate `Size`
+element: `PixelsPerUnit` is the single source of truth for sprite scale, so
+`Sprite.GetSize()` and `Sprite.GetOrigin()` always agree with what is drawn.
 
 ## Rendering via a Component
 
