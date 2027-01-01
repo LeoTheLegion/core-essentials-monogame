@@ -36,8 +36,8 @@ packages into `$env:MONOGAME_PATH/Artifacts/nuget`; restore reads that feed
 via `CoreEssentials.Playground.Web/nuget.config`'s
 `%MONOGAME_PATH%/Artifacts/nuget` source. Forward slashes are required in the
 feed value so the same config works on Windows and Linux. The local clone
-uses fork tag `v3.8.7-preview.1-ci.1` from
-https://github.com/LeoTheLegion/MonoGame.git, which carries the YamlDotNet
+uses the `develop` branch from
+https://github.com/MonoGame/MonoGame.git, which carries the YamlDotNet
 18.1.2 fix for
 [GHSA-r5w3-c3gf-w53h](https://github.com/advisories/GHSA-r5w3-c3gf-w53h)
 (upstream PR [MonoGame/MonoGame#9676](https://github.com/MonoGame/MonoGame/pull/9676)).
@@ -54,7 +54,7 @@ $env:MONOGAME_PATH = "C:\path\to\MonoGame"
 ```
 
 ```powershell
-git clone --depth 1 --branch v3.8.7-preview.1-ci.1 --recurse-submodules --shallow-submodules https://github.com/LeoTheLegion/MonoGame.git $env:MONOGAME_PATH
+git clone --depth 1 --branch develop --recurse-submodules --shallow-submodules https://github.com/MonoGame/MonoGame.git $env:MONOGAME_PATH
 
 # Native runtime: SDL2 + FAudio + mgruntime for Emscripten (wasm-tools ships
 # Emscripten; the CMake preset discovers it via DOTNET_ROOT).
