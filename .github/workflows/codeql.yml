@@ -49,36 +49,8 @@ jobs:
           languages: csharp
           config-file: ./.github/codeql/codeql-config.yml
 
-      - name: Checkout MonoGame fork
-        uses: actions/checkout@v4
-        with:
-          repository: LeoTheLegion/MonoGame
-          ref: feature/emscripten-audio-catchup
-          path: monogame
-
-      - name: Build MonoGame Native
-        working-directory: monogame
-        run: |
-          # Build only the Native framework (no shaders, no browser-wasm)
-          dotnet build MonoGame.Framework/MonoGame.Framework.Native.csproj -c Release
-
-      - name: Pack MonoGame.Framework.Native
-        working-directory: monogame
-        run: |
-          dotnet pack MonoGame.Framework/MonoGame.Framework.Native.csproj -c Release --no-build
-
       - name: Restore and build CoreEssentials
-        # The repo nuget.config clears all package sources and defines a
-        # local-monogame feed at %MONOGAME_PATH%/Artifacts/nuget. On Linux
-        # that variable is never expanded, so the feed stays a literal path
-        # and restore fails with NU1301. Point MONOGAME_PATH at the MonoGame
-        # clone and copy the packed fork package into the feed, mirroring
-        # the build workflow.
-        env:
-          MONOGAME_PATH: ${{ github.workspace }}/monogame
         run: |
-          mkdir -p "$MONOGAME_PATH/Artifacts/nuget"
-          cp monogame/Artifacts/MonoGame.Framework/Native/Release/*.nupkg "$MONOGAME_PATH/Artifacts/nuget/"
           dotnet restore CoreEssentials/CoreEssentials.csproj
           dotnet build CoreEssentials/CoreEssentials.csproj --no-restore -c Release
 
